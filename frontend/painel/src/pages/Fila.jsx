@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { buscarPedidosActivos } from '../services/api';
 import { conectarSocket, desconectarSocket, getSocket } from '../services/socket';
+import { ListTodo, RefreshCw, Clock, ChefHat, CheckCircle, MailX } from 'lucide-react';
 import { tocarNotificacao, solicitarPermissaoNotificacao, mostrarNotificacao } from '../utils/audio';
 import Layout from '../components/Layout';
 import PedidoCard from '../components/PedidoCard';
@@ -25,13 +26,29 @@ function Fila() {
   useEffect(() => {
     carregarPedidos();
     
-    // Polling a cada 5 segundos
-    const intervalo = setInterval(carregarPedidos, 5000);
+    // Socket.io para tempo real (polling desativado quando socket funciona)
+    const socket = conectarSocket(usuario?.lanchoneteId);
+    let intervalo = null;
     
-    // Socket.io para tempo real
-    const socket = conectarSocket();
+    const handleConnect = () => {
+      console.log('✅ Socket conectado - polling desativado');
+      if (intervalo) {
+        clearInterval(intervalo);
+        intervalo = null;
+      }
+    };
+
+    const handleDisconnect = () => {
+      console.log('⚠️ Socket desconectado - ativando polling de backup');
+      if (!intervalo) {
+        intervalo = setInterval(carregarPedidos, 10000); // 10s como backup
+      }
+    };
+
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
     
-    socket.on('novo-pedido', (pedido) => {
+    const handleNovoPedido = (pedido) => {
       console.log('🆕 Novo pedido recebido:', pedido.ticketNum);
       
       setPedidos(prev => [pedido, ...prev]);
@@ -41,22 +58,27 @@ function Fila() {
         body: `Mesa ${pedido.mesa.numero} - ${pedido.ticketNum}`,
         tag: 'novo-pedido'
       });
-    });
+    };
+    socket.on('novo-pedido', handleNovoPedido);
     
-    socket.on('pedido-actualizado', (pedido) => {
+    const handlePedidoAtualizado = (pedido) => {
       console.log('🔄 Pedido actualizado:', pedido.ticketNum);
       
       setPedidos(prev => 
         prev.map(p => p.id === pedido.id ? pedido : p)
       );
-    });
+    };
+    socket.on('pedido-actualizado', handlePedidoAtualizado);
     
     // Solicitar permissão para notificações
     solicitarPermissaoNotificacao();
     
     return () => {
       clearInterval(intervalo);
-      desconectarSocket();
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('novo-pedido', handleNovoPedido);
+      socket.off('pedido-actualizado', handlePedidoAtualizado);
     };
   }, []);
 
@@ -100,7 +122,7 @@ function Fila() {
       <div className="fila-page">
         <div className="fila-header">
           <div className="header-info">
-            <h1>📋 Fila de Pedidos</h1>
+            <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><ListTodo size={28} /> Fila de Pedidos</h1>
             <p className="ultima-atualizacao">
               Última actualização: {ultimaActualizacao.toLocaleTimeString('pt-PT')}
             </p>
@@ -109,8 +131,9 @@ function Fila() {
           <button 
             className="btn btn-secondary"
             onClick={carregarPedidos}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
-            🔄 Actualizar
+            <RefreshCw size={16} /> Actualizar
           </button>
         </div>
 
@@ -127,8 +150,9 @@ function Fila() {
           <button
             className={`filtro-tab ${filtro === FILTROS.AGUARDANDO ? 'activo' : ''}`}
             onClick={() => setFiltro(FILTROS.AGUARDANDO)}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            ⏳ Aguardando
+            <Clock size={16} /> Aguardando
             {contadores.aguardando > 0 && (
               <span className="badge badge-warning">{contadores.aguardando}</span>
             )}
@@ -137,8 +161,9 @@ function Fila() {
           <button
             className={`filtro-tab ${filtro === FILTROS.EM_PREPARO ? 'activo' : ''}`}
             onClick={() => setFiltro(FILTROS.EM_PREPARO)}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            👨‍🍳 Em Preparo
+            <ChefHat size={16} /> Em Preparo
             {contadores.em_preparo > 0 && (
               <span className="badge badge-info">{contadores.em_preparo}</span>
             )}
@@ -147,8 +172,9 @@ function Fila() {
           <button
             className={`filtro-tab ${filtro === FILTROS.PRONTO ? 'activo' : ''}`}
             onClick={() => setFiltro(FILTROS.PRONTO)}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            ✅ Pronto
+            <CheckCircle size={16} /> Pronto
             {contadores.pronto > 0 && (
               <span className="badge badge-success">{contadores.pronto}</span>
             )}
@@ -158,7 +184,7 @@ function Fila() {
         <div className="pedidos-grid">
           {pedidosFiltrados.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-icon">📭</div>
+              <div className="empty-icon"><MailX size={48} color="var(--text-tertiary)" /></div>
               <h3>Nenhum pedido</h3>
               <p>
                 {filtro === FILTROS.TODOS 

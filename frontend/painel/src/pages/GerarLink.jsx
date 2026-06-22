@@ -1,55 +1,51 @@
 import { useState } from 'react';
+import { Download, Share2, Copy, CheckCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Layout from '../components/Layout';
 import '../styles/GerarLink.css';
 
 function GerarLink() {
   const { usuario } = useAuth();
-  const [linkGerado, setLinkGerado] = useState(null);
-  const [qrCodeUrl, setQrCodeUrl] = useState(null);
-  const [loading, setLoading] = useState(false);
   const [copiado, setCopiado] = useState(false);
-  const [opcoes, setOpcoes] = useState({
-    tipo: 'delivery', // delivery, takeaway, mesa_virtual
-    descricao: '',
-    validade: '24' // horas
-  });
-
-  const gerarLinkUnico = () => {
-    setLoading(true);
-    
-    // Gerar ID único simples
-    const timestamp = Date.now();
-    const random = Math.random().toString(36).substring(2, 8);
-    const linkId = `${opcoes.tipo}-${timestamp}-${random}`;
-    
-    // Construir URL
-    const baseUrl = window.location.origin.replace(':5174', ':5173'); // URL do cliente
-    const linkCompleto = `${baseUrl}/link/${linkId}`;
-    
-    // Gerar QR Code usando API pública
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(linkCompleto)}`;
-    
-    setTimeout(() => {
-      setLinkGerado(linkCompleto);
-      setQrCodeUrl(qrUrl);
-      setLoading(false);
-    }, 500);
-  };
+  
+  // Usar o slug da lanchonete logada para construir o link único e correto
+  const slug = usuario?.lanchonete?.slug;
+  const nomeLoja = usuario?.lanchonete?.nome || 'Lanchonete';
+  
+  // URL base do app de cliente (porta 5173)
+  const clienteBaseUrl = window.location.origin.replace(':5174', ':5173');
+  
+  // Link único da lanchonete com o slug
+  const linkDaLoja = slug ? `${clienteBaseUrl}/${slug}` : clienteBaseUrl;
+  
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(linkDaLoja)}`;
 
   const copiarLink = () => {
-    navigator.clipboard.writeText(linkGerado);
+    navigator.clipboard.writeText(linkDaLoja);
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2000);
+  };
+
+  const baixarQRCode = () => {
+    fetch(qrUrl)
+      .then(response => response.blob())
+      .then(blob => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `qrcode-${slug || 'lanchonete'}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      });
   };
 
   const compartilharLink = async () => {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Lanchonete da Fátima - Fazer Pedido',
-          text: `Faça seu pedido na Lanchonete da Fátima!`,
-          url: linkGerado
+          title: `${nomeLoja} - Fazer Pedido`,
+          text: `Faça o seu pedido em ${nomeLoja}!`,
+          url: linkDaLoja
         });
       } catch (err) {
         console.log('Erro ao compartilhar:', err);
@@ -59,198 +55,85 @@ function GerarLink() {
     }
   };
 
-  const baixarQRCode = () => {
-    const link = document.createElement('a');
-    link.href = qrCodeUrl;
-    link.download = `qrcode-${opcoes.tipo}-${Date.now()}.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const novoLink = () => {
-    setLinkGerado(null);
-    setQrCodeUrl(null);
-    setOpcoes({
-      tipo: 'delivery',
-      descricao: '',
-      validade: '24'
-    });
-  };
-
-  const compartilharWhatsApp = () => {
-    const mensagem = `🍔 *Lanchonete da Fátima*\n\nFaça seu pedido agora!\n\n${linkGerado}`;
-    const url = `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
-    window.open(url, '_blank');
-  };
+  if (!slug) {
+    return (
+      <Layout>
+        <div style={{ padding: '40px', textAlign: 'center' }}>
+          <p style={{ color: 'var(--text-secondary)' }}>Não foi possível obter o link da sua lanchonete. Contacte o administrador.</p>
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
       <div className="gerar-link-page">
         <div className="page-header">
-          <h1>🔗 Gerar Link de Pedido</h1>
-          <p>Crie links únicos para receber pedidos de delivery, takeaway ou mesa virtual</p>
+          <h1>QR Code da {nomeLoja}</h1>
+          <p>Link único da sua lanchonete. Partilhe com os seus clientes!</p>
         </div>
 
-        {!linkGerado ? (
-          <div className="formulario-card">
-            <h2>Configurar Link</h2>
-            
-            <div className="form-group">
-              <label>Tipo de Pedido</label>
-              <select 
-                value={opcoes.tipo}
-                onChange={(e) => setOpcoes({...opcoes, tipo: e.target.value})}
-                className="form-control"
-              >
-                <option value="delivery">🛵 Delivery</option>
-                <option value="takeaway">🥡 Takeaway (Levantar no Local)</option>
-                <option value="mesa_virtual">🪑 Mesa Virtual</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>Descrição (Opcional)</label>
-              <input
-                type="text"
-                value={opcoes.descricao}
-                onChange={(e) => setOpcoes({...opcoes, descricao: e.target.value})}
-                placeholder="Ex: Promoção do dia, Cliente VIP, etc."
-                className="form-control"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Validade do Link</label>
-              <select 
-                value={opcoes.validade}
-                onChange={(e) => setOpcoes({...opcoes, validade: e.target.value})}
-                className="form-control"
-              >
-                <option value="1">1 hora</option>
-                <option value="6">6 horas</option>
-                <option value="24">24 horas</option>
-                <option value="168">7 dias</option>
-                <option value="0">Sem validade</option>
-              </select>
-            </div>
-
-            <div className="info-box">
-              <h4>ℹ️ Como funciona:</h4>
-              <ul>
-                <li>Gere um link único para compartilhar com clientes</li>
-                <li>Cliente acessa o link e faz o pedido direto</li>
-                <li>Pedido aparece na fila normalmente</li>
-                <li>Ideal para delivery, takeaway ou eventos</li>
-              </ul>
-            </div>
-
-            <button 
-              className="btn btn-primary btn-large"
-              onClick={gerarLinkUnico}
-              disabled={loading}
-            >
-              {loading ? '⏳ Gerando...' : '✨ Gerar Link Único'}
-            </button>
+        <div className="resultado-card" style={{ maxWidth: '600px', margin: '0 auto' }}>
+          
+          {/* Link da loja */}
+          <div style={{ marginBottom: '24px', padding: '16px', backgroundColor: 'var(--bg-secondary)', borderRadius: '12px', textAlign: 'center' }}>
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-tertiary)', marginBottom: '6px' }}>URL único da sua loja:</p>
+            <strong style={{ color: 'var(--primary-color)', fontSize: '16px', wordBreak: 'break-all' }}>{linkDaLoja}</strong>
           </div>
-        ) : (
-          <div className="resultado-card">
-            <div className="sucesso-header">
-              <div className="sucesso-icon">✅</div>
-              <h2>Link Gerado com Sucesso!</h2>
-              <p>Compartilhe este link ou QR code com seus clientes</p>
+
+          <div className="qrcode-section">
+            <div className="qrcode-container" style={{ margin: '20px auto', background: 'white', padding: '16px', borderRadius: '16px', display: 'inline-block' }}>
+              <img src={qrUrl} alt={`QR Code ${nomeLoja}`} style={{ width: '250px', height: '250px' }} />
             </div>
+            
+            <p className="descricao-link">
+              Quando o cliente escaneia este QR Code, é levado diretamente para o cardápio da <strong>{nomeLoja}</strong> e pode fazer o pedido.
+            </p>
+          </div>
 
-            <div className="qrcode-section">
-              <div className="qrcode-container">
-                <img src={qrCodeUrl} alt="QR Code" />
-              </div>
-              
-              <div className="tipo-badge">
-                {opcoes.tipo === 'delivery' && '🛵 Delivery'}
-                {opcoes.tipo === 'takeaway' && '🥡 Takeaway'}
-                {opcoes.tipo === 'mesa_virtual' && '🪑 Mesa Virtual'}
-              </div>
-              
-              {opcoes.descricao && (
-                <p className="descricao-link">{opcoes.descricao}</p>
-              )}
-            </div>
-
-            <div className="link-section">
-              <label>Link Gerado:</label>
-              <div className="link-display">
-                <input 
-                  type="text" 
-                  value={linkGerado} 
-                  readOnly 
-                  className="link-input"
-                />
-                <button 
-                  className="btn btn-secondary"
-                  onClick={copiarLink}
-                >
-                  {copiado ? '✓ Copiado!' : '📋 Copiar'}
-                </button>
-              </div>
-            </div>
-
-            <div className="acoes-grid">
-              <button 
-                className="btn btn-success"
-                onClick={compartilharWhatsApp}
-              >
-                <span className="btn-icon">💬</span>
-                WhatsApp
-              </button>
-
-              <button 
-                className="btn btn-info"
-                onClick={compartilharLink}
-              >
-                <span className="btn-icon">📤</span>
-                Compartilhar
-              </button>
-
-              <button 
-                className="btn btn-primary"
-                onClick={baixarQRCode}
-              >
-                <span className="btn-icon">⬇️</span>
-                Baixar QR
-              </button>
-
+          <div className="link-section" style={{ marginTop: '32px' }}>
+            <label>Link para partilhar:</label>
+            <div className="link-display">
+              <input 
+                type="text" 
+                value={linkDaLoja} 
+                readOnly 
+                className="link-input"
+              />
               <button 
                 className="btn btn-secondary"
-                onClick={novoLink}
+                onClick={copiarLink}
+                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
               >
-                <span className="btn-icon">➕</span>
-                Novo Link
+                {copiado ? <><CheckCircle size={18} /> Copiado</> : <><Copy size={18} /> Copiar</>}
               </button>
             </div>
-
-            <div className="info-validade">
-              {opcoes.validade === '0' ? (
-                <p>⏰ Este link não expira</p>
-              ) : (
-                <p>⏰ Válido por {opcoes.validade} hora(s)</p>
-              )}
-            </div>
-
-            <div className="instrucoes-uso">
-              <h3>📱 Como usar:</h3>
-              <ol>
-                <li><strong>Compartilhe o link</strong> via WhatsApp, SMS ou redes sociais</li>
-                <li><strong>Ou mostre o QR code</strong> para o cliente escanear</li>
-                <li><strong>Cliente faz o pedido</strong> direto pelo link</li>
-                <li><strong>Pedido aparece na fila</strong> para você preparar</li>
-              </ol>
-            </div>
           </div>
-        )}
+
+          <div className="acoes-grid" style={{ display: 'flex', gap: '16px', marginTop: '32px' }}>
+            <button 
+              className="btn btn-primary btn-lg"
+              onClick={baixarQRCode}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', flex: 1 }}
+            >
+              <Download size={20} />
+              Baixar QR Code
+            </button>
+
+            <button 
+              className="btn btn-secondary btn-lg"
+              onClick={compartilharLink}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', flex: 1 }}
+            >
+              <Share2 size={20} />
+              Partilhar Link
+            </button>
+          </div>
+        </div>
       </div>
     </Layout>
   );
 }
 
 export default GerarLink;
+

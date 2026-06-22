@@ -21,7 +21,7 @@ const limiterPedidos = rateLimit({
  */
 const limiterLogin = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
-  max: 5, // máximo 5 tentativas
+  max: 100, // aumentado para facilitar desenvolvimento
   message: {
     erro: 'Demasiadas tentativas de login. Tente novamente mais tarde.',
     tentarNovamenteEm: '15 minutos'

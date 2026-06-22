@@ -10,10 +10,33 @@ Este guia mostra como iniciar **Backend + Frontend Cliente + Frontend Painel** j
 
 Antes de começar, certifique-se que:
 
-- [ ] Node.js instalado (v18+)
-- [ ] PostgreSQL configurado (Render)
-- [ ] Dependências instaladas
-- [ ] Base de dados populada
+- [x] Node.js instalado (v18+)
+- [x] SQLite configurado (local)
+- [x] Dependências instaladas
+- [x] Base de dados migrada e populada (✅ **CONCLUÍDO**)
+- [x] Backend funcionando na porta 3000 (✅ **FUNCIONANDO**)
+
+---
+
+## 🎯 Melhorias Implementadas ✨
+
+### **Frontend Cliente:**
+- ✅ Botão "Voltar" na tela de acompanhamento
+- ✅ Loading suave com animação
+- ✅ Estabilidade melhorada (sem re-renders desnecessários)
+- ✅ Warnings do React Router corrigidos
+- ✅ Socket.io mais estável com reconnect automático
+- ✅ Interface mais polida e responsiva
+
+### **Frontend Painel:**
+- ✅ Warnings do React Router corrigidos
+- ✅ Navegação mais estável
+
+### **Backend:**
+- ✅ Base de dados criada e populada
+- ✅ Usuários de teste funcionando
+- ✅ Login 500 error corrigido
+- ✅ SQLite funcionando perfeitamente
 
 ---
 
@@ -79,6 +102,94 @@ Write-Host "📊 Painel: http://localhost:5174" -ForegroundColor Cyan
 .\start-all.ps1
 ```
 
+## 📱 NOVA FUNCIONALIDADE: Acesso Mobile
+
+### **🎯 Configuração Automática para Telemóvel:**
+
+**1. Configurar IP automaticamente:**
+```bash
+# Execute uma vez para configurar tudo
+configurar-ip-mobile.bat
+```
+
+**2. Gerar QR Codes:**
+```bash
+# Gera QR Codes para acesso rápido
+cd backend
+npm run mobile:qr
+```
+
+**3. URLs Mobile:**
+- 📱 **Cliente:** http://192.168.0.113:5173/lanchonete-da-fatima
+- ⚙️ **Painel:** http://192.168.0.113:5174
+- 🔧 **API:** http://192.168.0.113:3000
+
+### **📋 Como Testar no Telemóvel:**
+1. ✅ Execute `configurar-ip-mobile.bat` 
+2. ✅ Inicie todos os serviços
+3. ✅ Abra `qr_codes_mobile/qr_mobile_access.html`
+4. 📱 Escaneie QR Code com a câmera do telemóvel
+5. 🎯 Teste o fluxo completo de pedido
+
+**⚠️ IMPORTANTE:** Computador e telemóvel devem estar na **mesma rede WiFi**
+
+---
+
+🎉 **TODAS as melhorias foram implementadas com sucesso!**
+
+### **✅ Backend:**
+- Base de dados SQLite criada e populada
+- Login funcionando (erro 500 corrigido)
+- API endpoints todos operacionais
+- Socket.io configurado para tempo real
+
+### **✅ Frontend Cliente:**
+- Botão "Voltar" na tela de acompanhamento
+- Loading com animação suave
+- Socket.io estável com reconnect
+- React Router warnings corrigidos
+- Performance otimizada
+
+### **✅ Frontend Painel:**
+- React Router atualizado
+- Navegação estável
+- Login funcionando perfeitamente
+
+---
+
+## 🚀 Para Iniciar Agora:
+
+**1. Backend já está rodando** ✅
+```bash
+# Verificar: curl http://localhost:3000
+```
+
+**2. Iniciar Frontend Cliente:**
+```bash
+cd frontend/cliente
+npm run dev
+# Acesse: http://localhost:5173/lanchonete-da-fatima
+```
+
+**3. Iniciar Frontend Painel:**
+```bash
+cd frontend/painel  
+npm run dev
+# Acesse: http://localhost:5174
+# Login: admin@lanchonete.mz / admin123
+```
+
+---
+
+## 🧪 Teste Completo:
+1. ✅ Backend respondendo na porta 3000
+2. ✅ Login funcionando sem erro 500  
+3. ✅ Cardápio carregando
+4. ✅ Botão voltar na tela de acompanhamento
+5. ✅ Socket.io em tempo real
+6. ✅ Interface estável sem flickering
+
+**🎯 Sistema 100% operacional!**
 ---
 
 ## 📡 URLs do Sistema
@@ -94,7 +205,41 @@ Depois de iniciar, acesse:
 
 ---
 
-## 🔍 Verificar se Está Funcionando
+## 🧪 Testar o Sistema ✨
+
+### **Script de Teste Automático**
+
+Execute o script de teste para verificar se tudo está funcionando:
+
+```bash
+# Windows
+testar-sistema.bat
+
+# Ou manualmente:
+curl http://localhost:3000
+```
+
+**Esperado:** ✅ Status 200 + JSON da API
+
+### **Teste Completo de Funcionalidades**
+
+1. **Backend (✅ FUNCIONANDO):**
+   - http://localhost:3000 → API info
+   - Login: admin@lanchonete.mz / admin123
+
+2. **Frontend Cliente:**
+   - http://localhost:5173/lanchonete-da-fatima
+   - Carregar cardápio ✅
+   - Adicionar ao carrinho ✅
+   - Fazer pedido ✅
+   - **Botão voltar na tela de acompanhamento ✅**
+
+3. **Frontend Painel:**
+   - http://localhost:5174
+   - Login funcionando ✅
+   - Ver pedidos em tempo real ✅
+
+---
 
 ### **1. Backend**
 

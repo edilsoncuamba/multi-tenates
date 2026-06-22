@@ -4,60 +4,125 @@
   left: 0;
   right: 0;
   background: var(--white);
-  border-top: 1px solid var(--gray-200);
-  padding: 16px;
+  border-top: 1px solid var(--border-light);
+  padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  box-shadow: 0 -4px 6px rgba(0, 0, 0, 0.05);
-  z-index: 100;
-  animation: slideUp 0.3s ease-out;
+  gap: 12px;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+  z-index: 1000;
 }
 
-@keyframes slideUp {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
+@media (min-width: 640px) {
+  .carrinho-bar {
+    padding: 16px 20px;
+    gap: 16px;
   }
 }
 
 .carrinho-info {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
 }
 
-.carrinho-itens {
-  font-size: 14px;
-  color: var(--gray-600);
+@media (min-width: 640px) {
+  .carrinho-info {
+    gap: 12px;
+  }
+}
+
+.carrinho-badge {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  background: var(--primary-soft);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+}
+
+@media (min-width: 640px) {
+  .carrinho-badge {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+  }
+}
+
+.carrinho-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: var(--primary);
+  color: var(--white);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  border: 2px solid var(--white);
+}
+
+@media (min-width: 640px) {
+  .carrinho-count {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+}
+
+.carrinho-detalhes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.carrinho-itens-text {
+  font-size: 13px;
+  color: var(--gray-500);
+  font-weight: 500;
+}
+
+@media (min-width: 640px) {
+  .carrinho-itens-text {
+    font-size: 14px;
+  }
 }
 
 .carrinho-total {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   color: var(--gray-900);
 }
 
-.btn-ver-carrinho {
-  padding: 12px 24px;
-  font-size: 16px;
-  white-space: nowrap;
+@media (min-width: 640px) {
+  .carrinho-total {
+    font-size: 20px;
+  }
 }
 
-@media (max-width: 640px) {
-  .carrinho-bar {
-    padding: 12px;
-  }
-  
-  .carrinho-total {
-    font-size: 18px;
-  }
-  
+.btn-ver-carrinho {
+  padding: 10px 20px;
+  font-weight: 700;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+@media (min-width: 640px) {
   .btn-ver-carrinho {
-    padding: 10px 20px;
-    font-size: 14px;
+    padding: 12px 24px;
+    gap: 8px;
+    font-size: 15px;
   }
 }

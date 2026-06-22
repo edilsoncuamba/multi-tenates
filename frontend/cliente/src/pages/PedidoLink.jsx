@@ -31,9 +31,8 @@ function PedidoLink() {
       const tipo = linkId.split('-')[0];
       setTipoLink(tipo);
       
-      // Configurar mesa virtual para o link
-      // Usar ID negativo para diferenciar de mesas físicas
-      const mesaVirtualId = -Math.abs(linkId.split('-')[1]);
+      // Para links únicos, usar mesa ID 999 (mesa virtual)
+      const mesaVirtualId = 999;
       setMesaId(mesaVirtualId);
       
       // Definir número da mesa baseado no tipo
@@ -49,14 +48,16 @@ function PedidoLink() {
       }
       setMesaNumero(mesaNumero);
       
-      // Buscar cardápio
+      // Buscar cardápio (não precisa validar mesa para links únicos)
       const cardapio = await buscarCardapio();
       setProdutos(cardapio.produtos);
       setCategorias(cardapio.porCategoria);
       
+      console.log('✅ Cardápio carregado via link único:', tipo);
+      
     } catch (err) {
       console.error('Erro ao carregar:', err);
-      setErro(err.message);
+      setErro(err.message || 'Erro ao carregar cardápio');
     } finally {
       setLoading(false);
     }

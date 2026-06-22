@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { History, CalendarSearch, FileText, CheckCircle, XCircle, Wallet, ShoppingCart, AlertCircle } from 'lucide-react';
 import { buscarHistorico } from '../services/api';
 import Layout from '../components/Layout';
 import '../styles/Historico.css';
@@ -45,7 +46,9 @@ function Historico() {
     <Layout>
       <div className="historico-page">
         <div className="page-header">
-          <h1>📚 Histórico de Pedidos</h1>
+          <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <History size={28} /> Histórico de Pedidos
+          </h1>
         </div>
 
         <div className="filtros-card">
@@ -131,12 +134,13 @@ function Historico() {
               <thead>
                 <tr>
                   <th>Ticket</th>
-                  <th>Mesa</th>
+                  <th>Tipo / Mesa</th>
                   <th>Data/Hora</th>
                   <th>Itens</th>
                   <th>Total</th>
                   <th>Pagamento</th>
                   <th>Status</th>
+                  <th>Avaliação</th>
                 </tr>
               </thead>
               <tbody>
@@ -150,7 +154,13 @@ function Historico() {
                   pedidos.map(pedido => (
                     <tr key={pedido.id}>
                       <td className="ticket-cell">#{pedido.ticketNum}</td>
-                      <td>Mesa {pedido.mesa.numero}</td>
+                      <td>
+                        {pedido.tipoPedido === 'DELIVERY' && <span style={{ color: '#f59e0b', fontWeight: 'bold' }}>Delivery</span>}
+                        {pedido.tipoPedido === 'TAKEAWAY' && <span style={{ color: '#8b5cf6', fontWeight: 'bold' }}>Takeaway</span>}
+                        {(!pedido.tipoPedido || pedido.tipoPedido === 'MESA') && <span>
+                          {pedido.mesa?.numero === 999 ? 'No Local / Fila' : `Mesa ${pedido.mesa?.numero || 'N/A'}`}
+                        </span>}
+                      </td>
                       <td>
                         {new Date(pedido.criadoEm).toLocaleString('pt-PT', {
                           day: '2-digit',
@@ -174,6 +184,16 @@ function Historico() {
                           {pedido.status === 'cancelado' && '❌ Cancelado'}
                           {pedido.status === 'pronto' && '✅ Pronto'}
                         </span>
+                      </td>
+                      <td>
+                        {pedido.avaliacaoEstrelas ? (
+                          <div style={{ display: 'flex', flexDirection: 'column' }}>
+                            <span style={{ color: '#f59e0b', fontWeight: 'bold' }}>{pedido.avaliacaoEstrelas} ⭐</span>
+                            {pedido.avaliacaoComentario && <small style={{ color: 'var(--text-secondary)', maxWidth: '150px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={pedido.avaliacaoComentario}>"{pedido.avaliacaoComentario}"</small>}
+                          </div>
+                        ) : (
+                          <span style={{ color: 'var(--text-tertiary)' }}>-</span>
+                        )}
                       </td>
                     </tr>
                   ))

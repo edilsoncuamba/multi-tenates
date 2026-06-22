@@ -19,7 +19,8 @@ router.post('/login', limiterLogin, async (req, res) => {
     
     // Buscar usuário
     const usuario = await prisma.usuario.findUnique({
-      where: { email }
+      where: { email },
+      include: { lanchonete: true }
     });
     
     if (!usuario) {
@@ -42,7 +43,8 @@ router.post('/login', limiterLogin, async (req, res) => {
       {
         id: usuario.id,
         email: usuario.email,
-        role: usuario.role
+        role: usuario.role,
+        lanchoneteId: usuario.lanchoneteId
       },
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
@@ -57,7 +59,14 @@ router.post('/login', limiterLogin, async (req, res) => {
         id: usuario.id,
         nome: usuario.nome,
         email: usuario.email,
-        role: usuario.role
+        role: usuario.role,
+        lanchoneteId: usuario.lanchoneteId,
+        lanchonete: usuario.lanchonete ? {
+          id: usuario.lanchonete.id,
+          nome: usuario.lanchonete.nome,
+          slug: usuario.lanchonete.slug,
+          corPrimaria: usuario.lanchonete.corPrimaria
+        } : null
       }
     });
     

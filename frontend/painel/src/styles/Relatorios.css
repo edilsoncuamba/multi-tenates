@@ -206,3 +206,4 @@
     text-align: left;
   }
 }
+.dashboard-avancado { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; } @media (max-width: 768px) { .dashboard-avancado { grid-template-columns: 1fr; } } .grafico-card, .top-produtos-card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); } .top-produto-item:last-child { border-bottom: none !important; }

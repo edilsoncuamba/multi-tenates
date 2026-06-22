@@ -1,14 +1,12 @@
 // Service Worker para PWA - Cache First Strategy
-const CACHE_NAME = 'lanchonete-v1';
-const RUNTIME_CACHE = 'lanchonete-runtime';
+const CACHE_NAME = 'lanchonete-v4';
+const RUNTIME_CACHE = 'lanchonete-runtime-v4';
 
-// Recursos para cache inicial
+// Recursos para cache inicial (apenas arquivos que existem)
 const PRECACHE_URLS = [
   '/',
-  '/index.html',
-  '/src/main.jsx',
-  '/src/App.jsx',
-  '/src/styles/global.css'
+  '/offline.html',
+  '/manifest.json'
 ];
 
 // Instalar Service Worker
@@ -47,6 +45,27 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
+  
+  // Ignorar requisições não-HTTP (ex: chrome-extension://)
+  if (!url.protocol.startsWith('http')) {
+    return;
+  }
+  
+  // Ignorar arquivos do Vite em desenvolvimento (HMR, módulos internos)
+  if (
+    url.pathname.startsWith('/@vite') ||
+    url.pathname.startsWith('/@react-refresh') ||
+    url.pathname.startsWith('/node_modules/.vite') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname === '/vite.svg'
+  ) {
+    return;
+  }
+  
+  // Ignorar requisições POST, PUT, DELETE (não podem ser cacheadas)
+  if (request.method !== 'GET') {
+    return;
+  }
   
   // Estratégia: Network First para API, Cache First para assets
   if (url.pathname.startsWith('/api/')) {

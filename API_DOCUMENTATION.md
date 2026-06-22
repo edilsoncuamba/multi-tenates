@@ -619,3 +619,500 @@ Importa esta colecção para testar a API:
 
 **Documentação gerada em:** 16 de Maio de 2026  
 **Versão da API:** 1.0.0
+
+
+---
+
+## 📱 SMS (Autenticado)
+
+**Todas as rotas SMS requerem autenticação JWT.**
+
+**Header obrigatório:**
+```
+Authorization: Bearer <token>
+```
+
+---
+
+### GET /api/sms/status
+Verifica se o serviço SMS está configurado e ativo.
+
+**Response (200):**
+```json
+{
+  "configurado": true,
+  "servico": "MozeSMS",
+  "mensagem": "Serviço SMS ativo e configurado"
+}
+```
+
+**Sem autenticação:** Retorna apenas status básico.
+
+---
+
+### GET /api/sms/saldo
+Consulta saldo da conta MozeSMS.
+
+**Response (200):**
+```json
+{
+  "sucesso": true,
+  "saldo": {
+    "balance": 45.50,
+    "currency": "MZN",
+    "sms_credits": 33,
+    "unit_price_mzn": 1.35,
+    "estimated_sms_remaining": 33,
+    "plan": {
+      "name": "Business",
+      "price_per_sms": 1.20,
+      "discount_percentage": 11.1
+    }
+  }
+}
+```
+
+**Erros:**
+- `400` - Erro ao consultar saldo
+- `401` - Não autenticado
+
+**Uso:** Consulte diariamente para monitorar créditos.
+
+---
+
+### POST /api/sms/enviar
+Envia SMS manual (para testes ou notificações especiais).
+
+**Request:**
+```json
+{
+  "telefone": "841234567",
+  "mensagem": "Teste de SMS da Lanchonete"
+}
+```
+
+**Formatos de telefone aceitos:**
+- `841234567` (local)
+- `258841234567` (com código do país)
+- `+258841234567` (internacional)
+- `84 123 4567` (com espaços)
+
+**Response (200):**
+```json
+{
+  "sucesso": true,
+  "mensagem": "SMS enviado com sucesso",
+  "dados": {
+    "messageId": "MTIzfDE3MDAwMDAwMDB8Nw==",
+    "custo": 1.35,
+    "segmentos": 1
+  }
+}
+```
+
+**Erros:**
+- `400` - Telefone ou mensagem ausente/inválido
+- `401` - Não autenticado
+- `402` - Créditos insuficientes
+- `429` - Rate limit excedido
+
+**Rate Limit:** 10 SMS por minuto
+
+**Nota:** Mensagens com mais de 160 caracteres (GSM-7) ou 70 caracteres (Unicode) são divididas em múltiplos segmentos.
+
+---
+
+### GET /api/sms/estado/:messageId
+Consulta estado de entrega de um SMS específico.
+
+**Exemplo:**
+```
+GET /api/sms/estado/MTIzfDE3MDAwMDAwMDB8Nw==
+```
+
+**Response (200):**
+```json
+{
+  "sucesso": true,
+  "estado": {
+    "id": "MTIzfDE3MDAwMDAwMDB8Nw==",
+    "phone": "258841234567",
+    "message": "Olá, a sua encomenda foi enviada.",
+    "status": "entregue",
+    "parts": 1,
+    "cost": 1.35,
+    "created_at": "2025-01-15 10:30:00",
+    "sent_at": "2025-01-15 10:30:01"
+  }
+}
+```
+
+**Estados possíveis:**
+- `queued` - Na fila de envio
+- `sent` - Enviada para a operadora
+- `delivered` - Entregue ao destinatário ✅
+- `failed` - Falhou no envio ❌
+- `expired` - Expirou sem entrega
+
+**Erros:**
+- `400` - Erro ao consultar estado
+- `404` - Mensagem não encontrada
+
+---
+
+### GET /api/sms/historico
+Lista histórico de SMS enviados (últimos 100).
+
+**Response (200):**
+```json
+{
+  "sucesso": true,
+  "total": 42,
+  "logs": [
+    {
+      "id": 123,
+      "pedidoId": 42,
+      "telefone": "+258841234567",
+      "mensagem": "Lanchonete da Fatima: O seu pedido #P-042 esta PRONTO!",
+      "status": "enviado",
+      "messageId": "MTIzfDE3MDAwMDAwMDB8Nw==",
+      "custo": "1.35",
+      "segmentos": 1,
+      "enviadoEm": "2026-05-16T14:35:00.000Z"
+    }
+  ]
+}
+```
+
+**Filtros (query params):**
+- `limite` - Número de resultados (default: 100, max: 500)
+- `status` - Filtrar por status: `enviado`, `falhou`, `mock`
+- `pedidoId` - Filtrar por pedido específico
+
+**Exemplo:**
+```
+GET /api/sms/historico?limite=50&status=enviado
+```
+
+---
+
+## 📱 Notificações SMS Automáticas
+
+O sistema envia SMS automaticamente nos seguintes eventos:
+
+### 1. Pedido Recebido (Opcional)
+**Trigger:** Cliente cria pedido com `smsOptIn: true`
+
+**Mensagem:**
+```
+Lanchonete da Fatima: Pedido #P-042 recebido! Estamos a preparar. Avisamos quando estiver pronto.
+```
+
+**Comprimento:** 107 caracteres (1 segmento GSM-7)  
+**Custo:** ~1.35 MZN
+
+---
+
+### 2. Pedido em Preparo (Opcional)
+**Trigger:** Status muda para `em_preparo`
+
+**Mensagem:**
+```
+Lanchonete da Fatima: Seu pedido #P-042 esta sendo preparado. Em breve estara pronto!
+```
+
+**Comprimento:** 91 caracteres (1 segmento GSM-7)  
+**Custo:** ~1.35 MZN
+
+---
+
+### 3. Pedido Pronto ⭐ (Principal)
+**Trigger:** Status muda para `pronto`
+
+**Mensagem:**
+```
+Lanchonete da Fatima: O seu pedido #P-042 esta PRONTO! Venha buscar na caixa. Obrigada!
+```
+
+**Comprimento:** 95 caracteres (1 segmento GSM-7)  
+**Custo:** ~1.35 MZN
+
+**Comportamento:**
+- Envia apenas uma vez (flag `smsEnviado` previne duplicatas)
+- Registra timestamp em `smsEnviadoEm`
+- Registra log completo na tabela `log_sms`
+
+---
+
+### 4. Pedido Cancelado
+**Trigger:** Status muda para `cancelado`
+
+**Mensagem:**
+```
+Lanchonete da Fatima: Pedido #P-042 foi cancelado. Entre em contacto para mais informacoes.
+```
+
+**Comprimento:** 99 caracteres (1 segmento GSM-7)  
+**Custo:** ~1.35 MZN
+
+---
+
+## 💰 Custos e Segmentos SMS
+
+### Codificação de Caracteres
+
+| Codificação | 1º Segmento | Segmentos seguintes | Quando usar |
+|-------------|-------------|---------------------|-------------|
+| **GSM-7** | 160 chars | 153 chars | Texto simples sem acentos especiais |
+| **Unicode** | 70 chars | 67 chars | Texto com ã, õ, â, ê, ô ou emojis |
+
+### Caracteres que forçam Unicode
+⚠️ **Evite estes caracteres para economizar:**
+- Acentos: `ã`, `õ`, `â`, `ê`, `ô`, `Ã`, `Õ`, `Â`, `Ê`, `Ô`
+- Emojis: 😊, 🍔, 📱, etc.
+- Caracteres especiais: €, ™, ©, etc.
+
+### Cálculo de Custo
+
+**Exemplo 1 - Mensagem curta (GSM-7):**
+```
+Mensagem: "Seu pedido esta pronto!" (24 chars)
+Segmentos: 1
+Custo: 1.35 MZN
+```
+
+**Exemplo 2 - Mensagem longa (GSM-7):**
+```
+Mensagem: 200 caracteres sem acentos especiais
+Segmentos: 2 (160 + 40)
+Custo: 2.70 MZN
+```
+
+**Exemplo 3 - Mensagem com emoji (Unicode):**
+```
+Mensagem: "Seu pedido está pronto! 😊" (28 chars)
+Segmentos: 1 (mas Unicode = 70 chars max)
+Custo: 1.35 MZN
+```
+
+**Exemplo 4 - Mensagem longa com acentos (Unicode):**
+```
+Mensagem: 100 caracteres com ã, õ, etc.
+Segmentos: 2 (70 + 30)
+Custo: 2.70 MZN
+```
+
+---
+
+## 🧪 Testes SMS com cURL
+
+### 1. Verificar Status
+```bash
+curl http://localhost:3000/api/sms/status \
+  -H "Authorization: Bearer SEU_TOKEN"
+```
+
+### 2. Consultar Saldo
+```bash
+curl http://localhost:3000/api/sms/saldo \
+  -H "Authorization: Bearer SEU_TOKEN"
+```
+
+### 3. Enviar SMS de Teste
+```bash
+curl -X POST http://localhost:3000/api/sms/enviar \
+  -H "Authorization: Bearer SEU_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "telefone": "841234567",
+    "mensagem": "Teste de SMS da Lanchonete"
+  }'
+```
+
+### 4. Consultar Estado de Entrega
+```bash
+curl http://localhost:3000/api/sms/estado/MTIzfDE3MDAwMDAwMDB8Nw== \
+  -H "Authorization: Bearer SEU_TOKEN"
+```
+
+### 5. Ver Histórico
+```bash
+curl http://localhost:3000/api/sms/historico \
+  -H "Authorization: Bearer SEU_TOKEN"
+```
+
+### 6. Testar Fluxo Completo
+```bash
+# 1. Criar pedido com SMS
+curl -X POST http://localhost:3000/api/pedidos \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mesaId": 1,
+    "itens": [{"produtoId": 1, "quantidade": 2}],
+    "formaPagamento": "dinheiro",
+    "smsOptIn": true,
+    "telefoneSms": "841234567"
+  }'
+
+# 2. Marcar como pronto (envia SMS automaticamente)
+curl -X PATCH http://localhost:3000/api/painel/pedidos/42 \
+  -H "Authorization: Bearer SEU_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"pronto"}'
+
+# 3. Verificar histórico
+curl http://localhost:3000/api/sms/historico \
+  -H "Authorization: Bearer SEU_TOKEN"
+```
+
+---
+
+## 🔐 Segurança SMS
+
+### ✅ Boas Práticas Implementadas
+
+1. **Credenciais no servidor** - Nunca expostas no frontend
+2. **Autenticação obrigatória** - Todas as rotas SMS requerem token JWT
+3. **Validação de telefone** - Formato internacional obrigatório
+4. **Logs de auditoria** - Todos os SMS registrados com timestamp
+5. **Rate limiting** - Proteção contra abuso (10 SMS/min)
+6. **Opt-in obrigatório** - Cliente deve autorizar explicitamente
+7. **Prevenção de duplicatas** - Flag `smsEnviado` evita reenvios
+8. **Mascaramento de dados** - Telefones mascarados nas respostas da API
+
+### ⚠️ Nunca Faça
+
+- ❌ Expor API Key/Secret no frontend
+- ❌ Enviar SMS sem opt-in do cliente
+- ❌ Armazenar credenciais em repositórios públicos
+- ❌ Fazer requisições diretas do frontend para MozeSMS
+- ❌ Ignorar rate limits
+- ❌ Enviar SMS com dados sensíveis (senhas, tokens, etc.)
+
+---
+
+## 📊 Monitoramento SMS
+
+### Métricas Importantes
+
+1. **Saldo disponível** - Consulte diariamente
+2. **Taxa de entrega** - % de SMS entregues vs enviados
+3. **Custo médio por SMS** - Monitore segmentação
+4. **Volume diário** - Quantos SMS por dia
+5. **Falhas** - Investigue SMS que falharam
+
+### Consultas SQL Úteis
+
+**SMS enviados hoje:**
+```sql
+SELECT COUNT(*), SUM(custo), SUM(segmentos)
+FROM log_sms
+WHERE DATE(enviado_em) = CURRENT_DATE
+  AND status = 'enviado';
+```
+
+**Taxa de entrega:**
+```sql
+SELECT 
+  status,
+  COUNT(*) as total,
+  ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER(), 2) as percentual
+FROM log_sms
+WHERE DATE(enviado_em) = CURRENT_DATE
+GROUP BY status;
+```
+
+**Custo por pedido:**
+```sql
+SELECT 
+  p.ticket_num,
+  p.total_mt,
+  COALESCE(SUM(l.custo), 0) as custo_sms,
+  ROUND(COALESCE(SUM(l.custo), 0) * 100.0 / p.total_mt, 2) as percentual_custo
+FROM pedidos p
+LEFT JOIN log_sms l ON l.pedido_id = p.id
+WHERE DATE(p.criado_em) = CURRENT_DATE
+GROUP BY p.id, p.ticket_num, p.total_mt
+ORDER BY p.criado_em DESC;
+```
+
+---
+
+## 🚨 Troubleshooting SMS
+
+### Problema: SMS não está sendo enviado
+
+**1. Verificar configuração:**
+```bash
+curl http://localhost:3000/api/sms/status
+```
+
+**2. Verificar saldo:**
+```bash
+curl http://localhost:3000/api/sms/saldo \
+  -H "Authorization: Bearer TOKEN"
+```
+
+**3. Verificar logs do servidor:**
+```bash
+# Procure por mensagens como:
+# ✅ MozeSMS configurado
+# 📤 Enviando SMS para...
+# ❌ Erro ao enviar SMS
+```
+
+**4. Verificar logs no banco:**
+```sql
+SELECT * FROM log_sms 
+WHERE status = 'falhou'
+ORDER BY enviado_em DESC
+LIMIT 10;
+```
+
+### Problema: Erro 401 (Unauthorized)
+
+**Causa:** Credenciais MozeSMS inválidas ou expiradas
+
+**Solução:**
+1. Acesse https://my.mozesms.com
+2. Navegue para "Gestão de APIs"
+3. Regenere as credenciais
+4. Atualize o arquivo `.env`
+5. Reinicie o servidor
+
+### Problema: Erro 402 (Créditos insuficientes)
+
+**Causa:** Saldo da conta MozeSMS esgotado
+
+**Solução:**
+1. Acesse https://my.mozesms.com
+2. Recarregue o saldo
+3. Verifique: `GET /api/sms/saldo`
+
+### Problema: SMS em modo MOCK
+
+**Causa:** Credenciais não configuradas
+
+**Solução:**
+1. Verifique o arquivo `backend/.env`
+2. Certifique-se que as variáveis estão definidas:
+   ```env
+   MOZESMS_API_KEY=mk_...
+   MOZESMS_API_SECRET=sk_...
+   ```
+3. Reinicie o servidor
+
+### Problema: Formato de telefone inválido
+
+**Causa:** Número não está no formato correto
+
+**Solução:** Use um destes formatos:
+- `841234567` (local - será convertido para +258841234567)
+- `258841234567` (com código)
+- `+258841234567` (internacional)
+
+---
+
+**Documentação SMS atualizada em:** 18 de Maio de 2026  
+**Versão da API:** 1.0.0  
+**Serviço SMS:** MozeSMS API v1.0

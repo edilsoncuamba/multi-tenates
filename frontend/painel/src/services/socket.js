@@ -2,7 +2,7 @@ import { io } from 'socket.io-client';
 
 let socket = null;
 
-export function conectarSocket() {
+export function conectarSocket(lanchoneteId) {
   if (socket) return socket;
   
   const url = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:3000';
@@ -16,7 +16,9 @@ export function conectarSocket() {
   
   socket.on('connect', () => {
     console.log('✅ Socket conectado:', socket.id);
-    socket.emit('entrar-painel');
+    if (lanchoneteId) {
+      socket.emit('entrar-painel', lanchoneteId);
+    }
   });
   
   socket.on('disconnect', () => {

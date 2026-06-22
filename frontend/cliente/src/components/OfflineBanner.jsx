@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { isOnline, setupConnectionListeners } from '../utils/pwa';
+import { Wifi, WifiOff } from 'lucide-react';
 import '../styles/OfflineBanner.css';
 
 function OfflineBanner() {
@@ -28,13 +29,13 @@ function OfflineBanner() {
     <div className={`offline-banner ${online ? 'online' : 'offline'}`}>
       {online ? (
         <>
-          <span className="banner-icon">✅</span>
+          <Wifi size={16} />
           <span>Conexão restaurada</span>
         </>
       ) : (
         <>
-          <span className="banner-icon">⚠️</span>
-          <span>Sem conexão à internet</span>
+          <WifiOff size={16} />
+          <span>Conexão perdida</span>
         </>
       )}
     </div>

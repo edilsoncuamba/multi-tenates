@@ -1,63 +1,80 @@
+// Configurações padrão de áudio com localStorage
+export const getAudioConfig = () => {
+  try {
+    const config = localStorage.getItem('audioConfig');
+    if (config) return JSON.parse(config);
+  } catch (e) {
+    console.error('Erro ao ler configs de áudio:', e);
+  }
+  return { volume: 1.0, muted: false };
+};
+
+export const setAudioConfig = (config) => {
+  try {
+    const current = getAudioConfig();
+    const updated = { ...current, ...config };
+    localStorage.setItem('audioConfig', JSON.stringify(updated));
+    return updated;
+  } catch (e) {
+    console.error('Erro ao guardar configs de áudio:', e);
+    return config;
+  }
+};
+
 /**
- * Toca som de notificação
+ * Helper genérico para tocar áudio da pasta public/sounds
+ */
+function tocarArquivoAudio(nomeFicheiro, mensagemLog) {
+  try {
+    const { volume, muted } = getAudioConfig();
+    if (muted || volume === 0) return;
+
+    const audio = new Audio(`/sounds/${nomeFicheiro}`);
+    audio.volume = volume;
+    audio.play().catch(e => console.warn(`Navegador bloqueou o áudio automático (${nomeFicheiro}):`, e));
+    if (mensagemLog) console.log(mensagemLog);
+  } catch (error) {
+    console.error(`Erro ao tocar ${nomeFicheiro}:`, error);
+  }
+}
+
+/**
+ * Toca som de notificação - Novo pedido chegou na fila
  */
 export function tocarNotificacao() {
-  try {
-    // Criar AudioContext
-    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-    
-    // Criar oscilador (gera o som)
-    const oscillator = audioContext.createOscillator();
-    const gainNode = audioContext.createGain();
-    
-    oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-    
-    // Configurar som (frequência e tipo)
-    oscillator.frequency.value = 800; // Hz
-    oscillator.type = 'sine';
-    
-    // Volume
-    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
-    
-    // Tocar
-    oscillator.start(audioContext.currentTime);
-    oscillator.stop(audioContext.currentTime + 0.5);
-    
-    console.log('🔔 Notificação tocada');
-  } catch (error) {
-    console.error('Erro ao tocar notificação:', error);
-  }
+  tocarArquivoAudio('notificacao.mp3', '🔔 Notificação tocada');
 }
 
 /**
- * Toca som de sucesso
+ * Toca som de sucesso - Ação concluída com êxito
  */
 export function tocarSucesso() {
-  try {
-    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-    const oscillator = audioContext.createOscillator();
-    const gainNode = audioContext.createGain();
-    
-    oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-    
-    oscillator.frequency.value = 1000;
-    oscillator.type = 'sine';
-    
-    gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
-    
-    oscillator.start(audioContext.currentTime);
-    oscillator.stop(audioContext.currentTime + 0.3);
-  } catch (error) {
-    console.error('Erro ao tocar sucesso:', error);
-  }
+  tocarArquivoAudio('sucesso.mp3', '✅ Som de sucesso tocado');
 }
 
 /**
- * Solicita permissão para notificações
+ * Toca som de alerta - Para situações que requerem atenção
+ */
+export function tocarAlerta() {
+  tocarArquivoAudio('alerta.mp3', '⚠️ Som de alerta tocado');
+}
+
+/**
+ * Toca som de erro - Para operações que falharam
+ */
+export function tocarErro() {
+  tocarArquivoAudio('erro.mp3', '❌ Som de erro tocado');
+}
+
+/**
+ * Toca som de pedido pronto - Som especial para quando pedido fica pronto (para a funcionária)
+ */
+export function tocarPedidoPronto() {
+  tocarArquivoAudio('pedido_pronto_painel.mp3', '🍔 Som de pedido pronto tocado');
+}
+
+/**
+ * Solicita permissão para notificações visuais do navegador
  */
 export async function solicitarPermissaoNotificacao() {
   if (!('Notification' in window)) {
@@ -78,7 +95,7 @@ export async function solicitarPermissaoNotificacao() {
 }
 
 /**
- * Mostra notificação do browser
+ * Mostra notificação visual do navegador
  */
 export function mostrarNotificacao(titulo, opcoes = {}) {
   if (Notification.permission === 'granted') {

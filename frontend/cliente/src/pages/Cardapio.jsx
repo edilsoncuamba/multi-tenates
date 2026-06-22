@@ -1,51 +1,46 @@
 import { useState, useEffect } from 'react';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Utensils, Search, Loader } from 'lucide-react';
 import { useCarrinho } from '../context/CarrinhoContext';
-import { validarMesa, buscarCardapio } from '../services/api';
+import { buscarCardapioDaLoja } from '../services/api';
 import ProdutoCard from '../components/ProdutoCard';
 import CarrinhoBar from '../components/CarrinhoBar';
 import '../styles/Cardapio.css';
 
 function Cardapio() {
-  const { mesaId } = useParams();
-  const [searchParams] = useSearchParams();
+  const { slug } = useParams();
   const navigate = useNavigate();
-  const { setMesaId, setMesaNumero } = useCarrinho();
+  const { setMesaId, setMesaNumero, setLanchonete, lanchonete } = useCarrinho();
   
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState(null);
   const [produtos, setProdutos] = useState([]);
   const [categorias, setCategorias] = useState({});
-  const [categoriaActiva, setCategoriaActiva] = useState('todos');
+  const [categoriaActiva, setCategoriaActiva] = useState('');
 
   useEffect(() => {
     carregarDados();
-  }, [mesaId]);
+  }, []);
 
   async function carregarDados() {
     try {
       setLoading(true);
       setErro(null);
       
-      // Validar mesa
-      const token = searchParams.get('token');
-      if (!token) {
-        throw new Error('Token da mesa não fornecido');
-      }
+      // Usar fila única
+      setMesaId(999);
+      setMesaNumero('Fila Única');
       
-      const mesaValida = await validarMesa(mesaId, token);
+      // Buscar cardápio da loja específica
+      const cardapio = await buscarCardapioDaLoja(slug);
       
-      if (!mesaValida.valida) {
-        throw new Error(mesaValida.erro || 'Mesa inválida');
-      }
-      
-      setMesaId(mesaValida.mesa.id);
-      setMesaNumero(mesaValida.mesa.numero);
-      
-      // Buscar cardápio
-      const cardapio = await buscarCardapio();
+      setLanchonete(cardapio.lanchonete);
       setProdutos(cardapio.produtos);
       setCategorias(cardapio.porCategoria);
+      if (Object.keys(cardapio.porCategoria).length > 0) {
+        setCategoriaActiva(Object.keys(cardapio.porCategoria)[0]);
+      }
       
     } catch (err) {
       console.error('Erro ao carregar:', err);
@@ -55,15 +50,53 @@ function Cardapio() {
     }
   }
 
-  const produtosFiltrados = categoriaActiva === 'todos'
-    ? produtos
-    : produtos.filter(p => p.categoria === categoriaActiva);
+  // Scroll Spy Logic
+  useEffect(() => {
+    const handleScroll = () => {
+      const categoryElements = Object.keys(categorias).map(cat => 
+        document.getElementById(`category-${cat}`)
+      ).filter(Boolean);
+
+      let currentActive = categoriaActiva;
+      
+      for (const el of categoryElements) {
+        const rect = el.getBoundingClientRect();
+        // Offset of 150px accounts for sticky header and tabs
+        if (rect.top <= 150 && rect.bottom > 150) {
+          currentActive = el.id.replace('category-', '');
+          break;
+        }
+      }
+
+      if (currentActive !== categoriaActiva && currentActive) {
+        setCategoriaActiva(currentActive);
+        
+        // Scroll the tab bar if active tab is not visible
+        const tabEl = document.getElementById(`tab-${currentActive}`);
+        if (tabEl) {
+          tabEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        }
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [categorias, categoriaActiva]);
+
+  const scrollToCategory = (cat) => {
+    setCategoriaActiva(cat);
+    const el = document.getElementById(`category-${cat}`);
+    if (el) {
+      const y = el.getBoundingClientRect().top + window.scrollY - 130;
+      window.scrollTo({ top: y, behavior: 'smooth' });
+    }
+  };
 
   if (loading) {
     return (
       <div className="loading-container">
-        <div className="spinner"></div>
-        <p>🔄 A carregar cardápio...</p>
+        <Loader className="spinner" size={48} />
+        <p>A carregar cardápio...</p>
       </div>
     );
   }
@@ -81,39 +114,77 @@ function Cardapio() {
 
   return (
     <div className="cardapio-page">
-      <header className="cardapio-header">
-        <h1>🍔 Lanchonete da Fátima</h1>
-        <p className="mesa-info">Mesa {setMesaNumero || mesaId}</p>
-      </header>
+      <motion.header 
+        className="cardapio-header"
+        initial={{ y: -20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+      >
+        <div className="header-content">
+          <Utensils size={32} className="header-icon" />
+          <div>
+            <h1>{lanchonete?.nome || 'Lanchonete'}</h1>
+            <p className="mesa-info">Faça o seu pedido</p>
+          </div>
+        </div>
+      </motion.header>
 
-      <div className="categorias-tabs">
-        <button
-          className={`categoria-tab ${categoriaActiva === 'todos' ? 'activa' : ''}`}
-          onClick={() => setCategoriaActiva('todos')}
-        >
-          Todos
-        </button>
+      {lanchonete?.bannerActivo && lanchonete?.bannerUrl && (
+        <div className="promotional-banner" style={{ width: '100%', maxWidth: '1200px', margin: '0 auto', padding: '10px 20px' }}>
+          <img 
+            src={lanchonete.bannerUrl} 
+            alt="Promoção" 
+            style={{ width: '100%', borderRadius: '12px', objectFit: 'cover', maxHeight: '200px' }} 
+          />
+        </div>
+      )}
+
+      <div className="categorias-tabs" style={{ scrollBehavior: 'smooth' }}>
         {Object.keys(categorias).map(cat => (
-          <button
+          <motion.button
             key={cat}
+            id={`tab-${cat}`}
             className={`categoria-tab ${categoriaActiva === cat ? 'activa' : ''}`}
-            onClick={() => setCategoriaActiva(cat)}
+            onClick={() => scrollToCategory(cat)}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
           >
             {cat.charAt(0).toUpperCase() + cat.slice(1)}
-          </button>
+          </motion.button>
         ))}
       </div>
 
-      <div className="produtos-grid">
-        {produtosFiltrados.map(produto => (
-          <ProdutoCard key={produto.id} produto={produto} />
+      <div className="produtos-container" style={{ paddingBottom: '120px' }}>
+        {Object.keys(categorias).map(cat => (
+          <div key={cat} id={`category-${cat}`} style={{ paddingTop: '20px', margin: '0 auto', maxWidth: '1200px' }}>
+            <h2 style={{ padding: '0 20px', color: 'var(--gray-900)', marginBottom: '15px' }}>
+              {cat.charAt(0).toUpperCase() + cat.slice(1)}
+            </h2>
+            <div className="produtos-grid">
+              {categorias[cat].map((produto, index) => (
+                <motion.div
+                  key={produto.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-50px" }}
+                  transition={{ delay: (index % 5) * 0.05 }}
+                >
+                  <ProdutoCard produto={produto} />
+                </motion.div>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
 
-      {produtosFiltrados.length === 0 && (
-        <div className="empty-state">
+      {produtos.length === 0 && (
+        <motion.div 
+          className="empty-state"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+        >
+          <Search size={48} className="empty-icon" />
           <p>Nenhum produto nesta categoria</p>
-        </div>
+        </motion.div>
       )}
 
       <CarrinhoBar />

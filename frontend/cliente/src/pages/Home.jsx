@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Utensils, QrCode, ArrowRight, MapPin, Clock, Sparkles } from 'lucide-react';
 import QRScanner from '../components/QRScanner';
 import '../styles/Home.css';
 
@@ -8,38 +10,49 @@ function Home() {
   const [escaneando, setEscaneando] = useState(false);
   const [erro, setErro] = useState(null);
   const [numeroMesa, setNumeroMesa] = useState('');
-  const [usarCodigo, setUsarCodigo] = useState(false);
+  const [lanchoneteSlug, setLanchoneteSlug] = useState('');
+
+  const handleSubmitSlug = (e) => {
+    e.preventDefault();
+    if (lanchoneteSlug && lanchoneteSlug.trim() !== '') {
+      navigate(`/${lanchoneteSlug.trim()}`);
+    } else {
+      setErro('Por favor, digite o ID da lanchonete');
+    }
+  };
 
   const handleScanSuccess = (decodedText) => {
     console.log('QR Code escaneado:', decodedText);
     
     try {
-      // Tentar extrair URL do QR code
       const url = new URL(decodedText);
       const pathname = url.pathname;
       const searchParams = url.search;
       
-      // Verificar se é uma URL válida do sistema
-      if (pathname.includes('/mesa/')) {
-        // Navegar para a URL escaneada
+      // Se tiver slug, navega para o slug correspondente
+      if (pathname.length > 1) {
         navigate(pathname + searchParams);
       } else {
-        setErro('QR code inválido. Por favor, escaneie o QR code da mesa.');
+        setErro('QR code inválido. Não foi possível identificar a lanchonete.');
         setEscaneando(false);
       }
     } catch (err) {
       console.error('Erro ao processar QR code:', err);
-      setErro('QR code inválido. Por favor, escaneie o QR code da mesa.');
-      setEscaneando(false);
+      // Fallback: tentar usar o texto como slug se não for URL válida
+      if (decodedText && !decodedText.includes('/')) {
+         navigate(`/${decodedText}`);
+      } else {
+         setErro('QR code inválido.');
+         setEscaneando(false);
+      }
     }
   };
 
   const handleScanError = (errorMessage) => {
     console.error('Erro no scanner:', errorMessage);
     
-    // Se erro de HTTPS, sugerir usar código manual
     if (errorMessage.includes('https') || errorMessage.includes('secure')) {
-      setErro('Câmera requer HTTPS. Use a opção "Digitar Código da Mesa" abaixo.');
+      setErro('Câmera requer HTTPS. Acesso negado.');
       setEscaneando(false);
     } else {
       setErro(errorMessage);
@@ -49,7 +62,6 @@ function Home() {
   const iniciarScanner = () => {
     setErro(null);
     setEscaneando(true);
-    setUsarCodigo(false);
   };
 
   const cancelarScanner = () => {
@@ -57,85 +69,97 @@ function Home() {
     setErro(null);
   };
 
-  const abrirDigitarCodigo = () => {
-    setUsarCodigo(true);
-    setEscaneando(false);
-    setErro(null);
-  };
-
-  const handleSubmitCodigo = (e) => {
-    e.preventDefault();
-    
-    if (!numeroMesa || numeroMesa.trim() === '') {
-      setErro('Por favor, digite o número da mesa');
-      return;
-    }
-
-    // Simular acesso direto à mesa
-    // Em produção, você deve validar o código no backend
-    const mesaId = parseInt(numeroMesa);
-    
-    if (isNaN(mesaId) || mesaId < 1) {
-      setErro('Número de mesa inválido');
-      return;
-    }
-
-    // Gerar token temporário (em produção, buscar do backend)
-    const token = 'temp-' + Date.now();
-    
-    navigate(`/mesa/${mesaId}?token=${token}`);
-  };
-
-  const voltarInicio = () => {
-    setUsarCodigo(false);
-    setEscaneando(false);
-    setErro(null);
-    setNumeroMesa('');
-  };
-
   return (
     <div className="home-page">
       <div className="home-container">
-        <header className="home-header">
-          <div className="logo">🍔</div>
-          <h1>Lanchonete da Fátima</h1>
-          <p className="subtitle">Sistema de Pedidos Digital</p>
-        </header>
+        <motion.header 
+          className="home-header"
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+        >
+          <motion.div 
+            className="logo"
+            animate={{ rotate: [0, 10, -10, 0] }}
+            transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+          >
+            <Utensils size={48} strokeWidth={2.5} />
+          </motion.div>
+          <h1>Sistema de Pedidos SaaS</h1>
+          <p className="subtitle">Peça na sua lanchonete favorita</p>
+        </motion.header>
 
         {!escaneando ? (
-          <div className="home-content">
+          <motion.div 
+            className="home-content"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.2 }}
+          >
             <div className="welcome-card">
-              <h2>Bem-vindo!</h2>
-              <p>Para fazer seu pedido, escaneie o QR code da sua mesa.</p>
-              
-              <button className="btn btn-primary btn-large" onClick={iniciarScanner}>
-                📷 Escanear QR Code
-              </button>
-
-              <div className="instrucoes-home">
-                <h3>Como funciona:</h3>
-                <ol>
-                  <li>Clique no botão acima</li>
-                  <li>Permita o acesso à câmera</li>
-                  <li>Aponte para o QR code da mesa</li>
-                  <li>Faça seu pedido!</li>
-                </ol>
+              <div className="welcome-icon">
+                <Sparkles size={32} className="sparkle-icon" />
               </div>
+              <h2>Bem-vindo!</h2>
+              <p>Escaneie o QR Code ou digite o ID fornecido pelo restaurante para aceder ao cardápio.</p>
+              
+              <form onSubmit={handleSubmitSlug} className="codigo-rapido" style={{ marginTop: '20px' }}>
+                <div className="input-group-inline">
+                  <input
+                    type="text"
+                    value={lanchoneteSlug}
+                    onChange={(e) => setLanchoneteSlug(e.target.value)}
+                    placeholder="ID da Lanchonete (ex: lanchonete-da-fatima)"
+                    className="input-codigo-inline"
+                    autoFocus
+                  />
+                  <motion.button 
+                    type="submit" 
+                    className="btn btn-primary btn-inline"
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    Acessar <ArrowRight size={20} />
+                  </motion.button>
+                </div>
+              </form>
+
+              <div className="divider">
+                <span>ou</span>
+              </div>
+
+              <motion.button 
+                className="btn btn-secondary btn-large" 
+                onClick={iniciarScanner}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                <QrCode size={24} />
+                Escanear QR Code
+              </motion.button>
             </div>
 
             {erro && (
-              <div className="error-message">
+              <motion.div 
+                className="error-message"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+              >
                 <p>⚠️ {erro}</p>
                 <button className="btn btn-secondary" onClick={() => setErro(null)}>
                   OK
                 </button>
-              </div>
+              </motion.div>
             )}
-          </div>
+          </motion.div>
         ) : (
-          <div className="scanner-section">
+          <motion.div 
+            className="scanner-section"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+          >
             <div className="scanner-header">
-              <h2>Escaneie o QR Code da Mesa</h2>
+              <h2>Escaneie o QR Code</h2>
               <p>Posicione o QR code dentro da área marcada</p>
             </div>
 
@@ -144,22 +168,38 @@ function Home() {
               onScanError={handleScanError}
             />
 
-            <button className="btn btn-secondary btn-cancelar" onClick={cancelarScanner}>
-              Cancelar
-            </button>
+            <motion.button 
+              className="btn btn-secondary btn-cancelar" 
+              onClick={cancelarScanner}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              ← Voltar
+            </motion.button>
 
             {erro && (
-              <div className="error-message">
+              <motion.div 
+                className="error-message"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+              >
                 <p>⚠️ {erro}</p>
-              </div>
+                <button className="btn btn-info" onClick={cancelarScanner}>
+                  Tentar Novamente
+                </button>
+              </motion.div>
             )}
-          </div>
+          </motion.div>
         )}
 
-        <footer className="home-footer">
-          <p>🕐 Horário de funcionamento: Seg-Sáb, 10h-22h</p>
-          <p>📍 Maputo, Moçambique</p>
-        </footer>
+        <motion.footer 
+          className="home-footer"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.4 }}
+        >
+          <p><MapPin size={16} className="inline-icon" /> Maputo, Moçambique</p>
+        </motion.footer>
       </div>
     </div>
   );

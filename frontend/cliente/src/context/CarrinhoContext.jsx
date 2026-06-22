@@ -6,6 +6,7 @@ export function CarrinhoProvider({ children }) {
   const [carrinho, setCarrinho] = useState([]);
   const [mesaId, setMesaId] = useState(null);
   const [mesaNumero, setMesaNumero] = useState(null);
+  const [lanchonete, setLanchonete] = useState(null);
 
   // Carregar carrinho do localStorage
   useEffect(() => {
@@ -25,11 +26,20 @@ export function CarrinhoProvider({ children }) {
       const itemExiste = prev.find(item => item.id === produto.id);
       
       if (itemExiste) {
+        if (produto.estoque !== null && itemExiste.quantidade >= produto.estoque) {
+          alert(`Stock máximo atingido (${produto.estoque} unidades)`);
+          return prev;
+        }
         return prev.map(item =>
           item.id === produto.id
             ? { ...item, quantidade: item.quantidade + 1 }
             : item
         );
+      }
+      
+      if (produto.estoque !== null && produto.estoque <= 0) {
+        alert('Este produto está esgotado.');
+        return prev;
       }
       
       return [...prev, { ...produto, quantidade: 1 }];
@@ -70,8 +80,10 @@ export function CarrinhoProvider({ children }) {
       carrinho,
       mesaId,
       mesaNumero,
+      lanchonete,
       setMesaId,
       setMesaNumero,
+      setLanchonete,
       adicionarItem,
       removerItem,
       limparCarrinho,

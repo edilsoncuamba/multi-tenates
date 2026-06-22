@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { Store } from 'lucide-react';
 import '../styles/Login.css';
 
 function Login() {
@@ -39,9 +40,11 @@ function Login() {
       <div className="login-container">
         <div className="login-card">
           <div className="login-header">
-            <div className="login-icon">🍔</div>
-            <h1>Lanchonete da Fátima</h1>
-            <p>Painel de Gestão</p>
+            <div className="login-icon-container">
+              <Store size={40} className="login-icon-lucide" />
+            </div>
+            <h1>MenuSmart SaaS</h1>
+            <p>Painel de Gestão e Operações</p>
           </div>
 
           {erro && <div className="error-message">{erro}</div>}
@@ -82,8 +85,7 @@ function Login() {
           </form>
 
           <div className="login-footer">
-            <p>Credenciais padrão:</p>
-            <small>admin@lanchonete.mz / admin123</small>
+            <p>MenuSmart SaaS</p>
           </div>
         </div>
       </div>

@@ -1,222 +1,396 @@
+/* ========================= */
+/* Home Page                 */
+/* ========================= */
 .home-page {
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+  background: var(--bg-page);
+  position: relative;
+  overflow: hidden;
 }
+
+/* Removed animated gradient orbs for simpler UI */
 
 .home-container {
   width: 100%;
-  max-width: 600px;
-  margin: 0 auto;
+  max-width: 440px;
+  position: relative;
+  z-index: 1;
 }
 
+@media (min-width: 640px) {
+  .home-container {
+    max-width: 480px;
+  }
+}
+
+/* ── Header ── */
 .home-header {
   text-align: center;
-  color: white;
-  margin-bottom: 30px;
+  margin-bottom: 32px;
+}
+
+@media (min-width: 640px) {
+  .home-header {
+    margin-bottom: 40px;
+  }
 }
 
 .logo {
-  font-size: 80px;
-  margin-bottom: 10px;
-  animation: bounce 2s infinite;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary);
+  border-radius: var(--radius-lg);
+  color: var(--white);
+  box-shadow: var(--shadow);
+  position: relative;
 }
 
-@keyframes bounce {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-10px);
+@media (min-width: 640px) {
+  .logo {
+    width: 84px;
+    height: 84px;
+    margin: 0 auto 24px;
   }
 }
 
 .home-header h1 {
-  font-size: 32px;
-  margin: 10px 0;
-  font-weight: 700;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+  font-size: 28px;
+  margin-bottom: 8px;
+  color: var(--gray-900);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+@media (min-width: 640px) {
+  .home-header h1 {
+    font-size: 34px;
+  }
 }
 
 .subtitle {
-  font-size: 18px;
-  opacity: 0.9;
-  margin-top: 5px;
+  font-size: 14px;
+  color: var(--gray-500);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
+@media (min-width: 640px) {
+  .subtitle {
+    font-size: 15px;
+  }
+}
+
+/* ── Content ── */
 .home-content {
-  animation: fadeIn 0.5s ease-in;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
+/* ── Welcome Card ── */
 .welcome-card {
-  background: white;
-  border-radius: 20px;
-  padding: 40px 30px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  background: var(--white);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-xl);
+  padding: 28px 24px;
   text-align: center;
+  animation: fadeInUp 0.5s ease-out;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+}
+
+@media (min-width: 640px) {
+  .welcome-card {
+    padding: 36px 32px;
+  }
+}
+
+.welcome-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-soft);
+  border-radius: var(--radius);
+  color: var(--primary);
+}
+
+@media (min-width: 640px) {
+  .welcome-icon {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+.sparkle-icon {
+  animation: pulseScale 2s ease-in-out infinite;
 }
 
 .welcome-card h2 {
-  color: #333;
-  font-size: 28px;
-  margin-bottom: 15px;
+  font-size: 24px;
+  margin-bottom: 10px;
+  color: var(--gray-900);
+  font-weight: 800;
+}
+
+@media (min-width: 640px) {
+  .welcome-card h2 {
+    font-size: 28px;
+  }
 }
 
 .welcome-card > p {
-  color: #666;
+  color: var(--gray-600);
+  margin-bottom: 24px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@media (min-width: 640px) {
+  .welcome-card > p {
+    font-size: 16px;
+  }
+}
+
+/* ── Mesa input form ── */
+.codigo-rapido {
+  margin-bottom: 0;
+}
+
+.input-group-inline {
+  display: flex;
+  gap: 10px;
+  flex-direction: column;
+}
+
+@media (min-width: 640px) {
+  .input-group-inline {
+    gap: 12px;
+  }
+}
+
+.input-codigo-inline {
+  flex: 1;
+  padding: 16px;
   font-size: 16px;
-  margin-bottom: 30px;
-  line-height: 1.6;
-}
-
-.btn-large {
-  padding: 18px 40px;
-  font-size: 18px;
+  text-align: center;
   font-weight: 600;
-  width: 100%;
-  margin-bottom: 30px;
+  background: var(--white);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--gray-900);
+  transition: all var(--transition);
+  letter-spacing: 0.05em;
 }
 
+.input-codigo-inline:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+  outline: none;
+}
+
+.input-codigo-inline::placeholder {
+  color: var(--gray-400);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+@media (min-width: 640px) {
+  .input-codigo-inline {
+    padding: 18px;
+    font-size: 17px;
+  }
+}
+
+.btn-inline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 24px;
+  font-size: 15px;
+  font-weight: 700;
+  border-radius: var(--radius);
+  letter-spacing: 0.02em;
+}
+
+@media (min-width: 640px) {
+  .btn-inline {
+    padding: 18px 28px;
+    font-size: 16px;
+  }
+}
+
+/* ── Divider ── */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 24px 0;
+  color: var(--gray-500);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 500;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+}
+
+/* ── QR Button ── */
+.btn-large {
+  width: 100%;
+  padding: 16px 24px;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: var(--radius);
+  background: var(--white);
+  border: 1px solid var(--border-light);
+  transition: all var(--transition);
+  color: var(--gray-700);
+}
+
+.btn-large:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+  box-shadow: var(--shadow-xs);
+}
+
+@media (min-width: 640px) {
+  .btn-large {
+    padding: 18px 28px;
+    font-size: 16px;
+    gap: 12px;
+  }
+}
+
+/* ── Tip Box ── */
 .instrucoes-home {
-  background: #f8f9fa;
-  padding: 20px;
-  border-radius: 12px;
+  margin-top: 24px;
+  padding: 16px 20px;
+  background: var(--primary-soft);
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 107, 26, 0.15);
   text-align: left;
-  margin-top: 20px;
 }
 
 .instrucoes-home h3 {
-  color: #333;
-  font-size: 18px;
-  margin-bottom: 15px;
-  text-align: center;
+  font-size: 14px;
+  margin-bottom: 6px;
+  color: var(--primary);
+  font-weight: 700;
 }
 
-.instrucoes-home ol {
+.instrucoes-home p {
+  font-size: 14px;
+  color: var(--gray-700);
   margin: 0;
-  padding-left: 25px;
-  color: #666;
+  line-height: 1.5;
 }
 
-.instrucoes-home li {
-  margin: 12px 0;
-  line-height: 1.6;
-  font-size: 15px;
-}
-
+/* ── Scanner Section ── */
 .scanner-section {
-  background: white;
-  border-radius: 20px;
-  padding: 30px 20px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-  animation: fadeIn 0.5s ease-in;
+  background: var(--white);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-xl);
+  padding: 28px;
+  animation: scaleIn 0.3s ease-out;
+  box-shadow: var(--shadow-xs);
 }
 
 .scanner-header {
   text-align: center;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
 .scanner-header h2 {
-  color: #333;
-  font-size: 24px;
-  margin-bottom: 10px;
+  font-size: 22px;
+  margin-bottom: 8px;
+  color: var(--gray-900);
+  font-weight: 800;
 }
 
 .scanner-header p {
-  color: #666;
+  color: var(--gray-500);
   font-size: 14px;
 }
 
 .btn-cancelar {
   width: 100%;
   margin-top: 20px;
-  padding: 14px;
-  font-size: 16px;
 }
 
+/* ── Error Message ── */
 .error-message {
-  background: #fff3cd;
-  border: 1px solid #ffc107;
-  border-radius: 12px;
-  padding: 20px;
-  margin-top: 20px;
+  background: var(--danger-soft);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: var(--radius-lg);
+  padding: 24px;
   text-align: center;
+  animation: scaleIn 0.3s ease-out;
 }
 
 .error-message p {
-  color: #856404;
-  margin-bottom: 15px;
+  color: var(--danger);
+  margin-bottom: 16px;
+  font-weight: 600;
   font-size: 15px;
-  line-height: 1.6;
 }
 
-.error-message .btn {
-  padding: 10px 30px;
-}
-
+/* ── Footer ── */
 .home-footer {
   text-align: center;
-  color: white;
-  margin-top: 30px;
-  opacity: 0.9;
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+@media (min-width: 640px) {
+  .home-footer {
+    margin-top: 44px;
+    padding-top: 28px;
+  }
 }
 
 .home-footer p {
+  color: var(--gray-500);
+  font-size: 13px;
   margin: 8px 0;
-  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
-/* Responsivo */
-@media (max-width: 600px) {
-  .home-page {
-    padding: 10px;
+@media (min-width: 640px) {
+  .home-footer p {
+    font-size: 14px;
   }
+}
 
-  .logo {
-    font-size: 60px;
-  }
-
-  .home-header h1 {
-    font-size: 26px;
-  }
-
-  .subtitle {
-    font-size: 16px;
-  }
-
-  .welcome-card {
-    padding: 30px 20px;
-  }
-
-  .welcome-card h2 {
-    font-size: 24px;
-  }
-
-  .btn-large {
-    padding: 16px 30px;
-    font-size: 16px;
-  }
-
-  .scanner-section {
-    padding: 20px 15px;
-  }
-
-  .scanner-header h2 {
-    font-size: 20px;
-  }
+.inline-icon {
+  display: inline-block;
+  vertical-align: middle;
+  opacity: 0.6;
 }

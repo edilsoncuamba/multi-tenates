@@ -1,42 +1,116 @@
 // Schema da Base de Dados - Lanchonete Digital
-// PostgreSQL com Prisma ORM
+// SQLite com Prisma ORM
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
+}
+
+// 🏪 LANCHONETES (Tenants)
+model Lanchonete {
+  id           Int       @id @default(autoincrement())
+  nome         String
+  slug         String    @unique
+  logoUrl      String?   @map("logo_url")
+  corPrimaria  String?   @map("cor_primaria")
+  activa       Boolean   @default(true)
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+
+  // Marketing
+  bannerUrl            String?   @map("banner_url")
+  bannerActivo         Boolean   @default(false) @map("banner_activo")
+  fidelidadeActiva     Boolean   @default(false) @map("fidelidade_activa")
+  fidelidadePontosMeta Int       @default(10) @map("fidelidade_pontos_meta")
+  fidelidadePremio     String?   @map("fidelidade_premio")
+
+  // Entregas
+  permiteDelivery      Boolean   @default(false) @map("permite_delivery")
+  taxaEntregaBase      Decimal   @default(0) @map("taxa_entrega_base")
+  permiteTakeaway      Boolean   @default(false) @map("permite_takeaway")
+
+  subscricoes  Subscricao[]
+  usuarios     Usuario[]
+  categorias   Categoria[]
+  produtos     Produto[]
+  mesas        Mesa[]
+  pedidos      Pedido[]
+  logsSms      LogSms[]
+  cupons       Cupom[]
+  fidelidades  Fidelidade[]
+
+  @@map("lanchonetes")
+}
+
+// 💳 SUBSCRIÇÕES
+model Subscricao {
+  id           Int       @id @default(autoincrement())
+  lanchoneteId Int       @map("lanchonete_id")
+  plano        String    // basico, pro, premium
+  status       String    @default("activa") // activa, suspensa, cancelada
+  dataInicio   DateTime  @default(now()) @map("data_inicio")
+  dataFim      DateTime? @map("data_fim")
+  
+  lanchonete   Lanchonete @relation(fields: [lanchoneteId], references: [id], onDelete: Cascade)
+  
+  @@map("subscricoes")
 }
 
 // 🪑 MESAS
 model Mesa {
-  id        Int       @id @default(autoincrement())
-  numero    Int       @unique
-  qrToken   String    @unique @map("qr_token") @db.VarChar(64)
-  activa    Boolean   @default(true)
-  criadoEm  DateTime  @default(now()) @map("criado_em")
+  id           Int       @id @default(autoincrement())
+  lanchoneteId Int       @map("lanchonete_id")
+  numero       Int       
+  qrToken      String    @unique @map("qr_token")
+  activa       Boolean   @default(true)
+  criadoEm     DateTime  @default(now()) @map("criado_em")
   
-  pedidos   Pedido[]
+  lanchonete   Lanchonete @relation(fields: [lanchoneteId], references: [id], onDelete: Cascade)
+  pedidos      Pedido[]
   
+  // O número da mesa só precisa de ser único dentro de cada lanchonete
+  @@unique([lanchoneteId, numero])
   @@map("mesas")
+}
+
+// 🏷️ CATEGORIAS
+model Categoria {
+  id           Int       @id @default(autoincrement())
+  lanchoneteId Int       @map("lanchonete_id")
+  nome         String
+  descricao    String?
+  activa       Boolean   @default(true)
+  ordem        Int       @default(0)
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+  
+  lanchonete   Lanchonete @relation(fields: [lanchoneteId], references: [id], onDelete: Cascade)
+  produtos     Produto[]
+  
+  @@map("categorias")
 }
 
 // 🍔 PRODUTOS (Cardápio)
 model Produto {
-  id          Int       @id @default(autoincrement())
-  nome        String    @db.VarChar(100)
-  descricao   String?   @db.VarChar(255)
-  preco       Decimal   @db.Decimal(10, 2)
-  categoria   String    @db.VarChar(50) // 'prato', 'bebida', 'sobremesa'
-  emoji       String?   @db.VarChar(10)
-  disponivel  Boolean   @default(true)
-  ordem       Int       @default(0)
-  imagemUrl   String?   @map("imagem_url") @db.VarChar(255)
-  criadoEm    DateTime  @default(now()) @map("criado_em")
+  id           Int       @id @default(autoincrement())
+  lanchoneteId Int       @map("lanchonete_id")
+  nome         String
+  descricao    String?
+  preco        Decimal
+  categoriaId  Int       @map("categoria_id")
+  emoji        String?
+  disponivel   Boolean   @default(true)
+  ordem        Int       @default(0)
+  imagemUrl    String?   @map("imagem_url")
+  recomendacoes String?  // IDs separados por vírgula (ex: "2,5")
+  estoque      Int?      // Null = Ilimitado
+  criadoEm     DateTime  @default(now()) @map("criado_em")
   
-  itensPedido ItemPedido[]
+  lanchonete   Lanchonete @relation(fields: [lanchoneteId], references: [id], onDelete: Cascade)
+  categoria    Categoria  @relation(fields: [categoriaId], references: [id])
+  itensPedido  ItemPedido[]
   
   @@map("produtos")
 }
@@ -44,28 +118,35 @@ model Produto {
 // 📋 PEDIDOS
 model Pedido {
   id              Int       @id @default(autoincrement())
-  ticketNum       String    @unique @map("ticket_num") @db.VarChar(20)
-  mesaId          Int       @map("mesa_id")
-  status          String    @default("aguardando") @db.VarChar(20)
-  // status: aguardando | em_preparo | pronto | entregue | cancelado
-  formaPagamento  String?   @map("forma_pagamento") @db.VarChar(20)
-  // forma_pagamento: mpesa | emola | dinheiro
-  totalMt         Decimal   @map("total_mt") @db.Decimal(10, 2)
+  lanchoneteId    Int       @map("lanchonete_id")
+  ticketNum       String    @unique @map("ticket_num")
+  tipoPedido      String    @default("MESA") @map("tipo_pedido") // MESA, DELIVERY, TAKEAWAY
+  mesaId          Int?      @map("mesa_id")
+  enderecoEntrega String?   @map("endereco_entrega")
+  taxaEntrega     Decimal?  @default(0) @map("taxa_entrega")
+  status          String    @default("aguardando")
+  formaPagamento  String?   @map("forma_pagamento")
+  totalMt         Decimal   @map("total_mt")
   smsOptIn        Boolean   @default(false) @map("sms_opt_in")
-  telefoneSms     String?   @map("telefone_sms") @db.VarChar(20)
+  telefoneSms     String?   @map("telefone_sms")
   smsEnviado      Boolean   @default(false) @map("sms_enviado")
-  observacoes     String?   @db.Text
+  smsEnviadoEm    DateTime? @map("sms_enviado_em")
+  observacoes     String?
+  cupomId         Int?      @map("cupom_id")
+  valorDesconto   Decimal   @default(0) @map("valor_desconto")
   criadoEm        DateTime  @default(now()) @map("criado_em")
   confirmadoEm    DateTime? @map("confirmado_em")
   prontoEm        DateTime? @map("pronto_em")
   entregueEm      DateTime? @map("entregue_em")
+  avaliacaoEstrelas Int?      @map("avaliacao_estrelas")
+  avaliacaoComentario String? @map("avaliacao_comentario")
   
-  mesa            Mesa      @relation(fields: [mesaId], references: [id])
+  lanchonete      Lanchonete @relation(fields: [lanchoneteId], references: [id], onDelete: Cascade)
+  mesa            Mesa?      @relation(fields: [mesaId], references: [id])
+  cupom           Cupom?     @relation(fields: [cupomId], references: [id])
   itens           ItemPedido[]
   
   @@map("pedidos")
-  @@index([status])
-  @@index([criadoEm])
 }
 
 // 🛒 ITENS DO PEDIDO
@@ -74,40 +155,96 @@ model ItemPedido {
   pedidoId    Int       @map("pedido_id")
   produtoId   Int       @map("produto_id")
   quantidade  Int
-  precoUnit   Decimal   @map("preco_unit") @db.Decimal(10, 2)
-  subtotal    Decimal   @db.Decimal(10, 2)
+  precoUnit   Decimal   @map("preco_unit")
+  subtotal    Decimal
   
   pedido      Pedido    @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
   produto     Produto   @relation(fields: [produtoId], references: [id])
   
   @@map("itens_pedido")
-  @@index([pedidoId])
 }
 
-// 👤 USUÁRIOS (Dona e Funcionárias)
+// 👤 USUÁRIOS
 model Usuario {
-  id         Int       @id @default(autoincrement())
-  nome       String    @db.VarChar(100)
-  email      String    @unique @db.VarChar(150)
-  senhaHash  String    @map("senha_hash") @db.VarChar(255)
-  role       String    @default("funcionaria") @db.VarChar(20)
-  // role: dona | funcionaria
-  activo     Boolean   @default(true)
-  criadoEm   DateTime  @default(now()) @map("criado_em")
+  id           Int         @id @default(autoincrement())
+  lanchoneteId Int?        @map("lanchonete_id") // Null se for SUPERADMIN
+  nome         String
+  email        String      @unique
+  senhaHash    String      @map("senha_hash")
+  role         String      @default("OPERADOR")
+  // role: SUPERADMIN | ADMIN | OPERADOR
+  activo       Boolean     @default(true)
+  criadoEm     DateTime    @default(now()) @map("criado_em")
+  
+  lanchonete   Lanchonete? @relation(fields: [lanchoneteId], references: [id], onDelete: Cascade)
   
   @@map("usuarios")
 }
 
 // 📊 LOG DE SMS (para auditoria)
 model LogSms {
-  id          Int       @id @default(autoincrement())
-  pedidoId    Int?      @map("pedido_id")
-  telefone    String    @db.VarChar(20)
-  mensagem    String    @db.Text
-  status      String    @db.VarChar(20) // enviado | falhou
-  resposta    String?   @db.Text // resposta da API
-  enviadoEm   DateTime  @default(now()) @map("enviado_em")
+  id           Int         @id @default(autoincrement())
+  lanchoneteId Int?        @map("lanchonete_id")
+  pedidoId     Int?        @map("pedido_id")
+  telefone     String
+  mensagem     String
+  status       String // enviado | falhou | mock
+  resposta     String? // resposta da API
+  messageId    String?     @map("message_id") // ID do MozeSMS
+  custo        Decimal? // custo em MZN
+  segmentos    Int?      // número de segmentos SMS
+  enviadoEm    DateTime    @default(now()) @map("enviado_em")
   
+  lanchonete   Lanchonete? @relation(fields: [lanchoneteId], references: [id], onDelete: Cascade)
+
   @@map("log_sms")
-  @@index([pedidoId])
 }
+
+// 🎟️ CUPONS DE DESCONTO
+model Cupom {
+  id               Int        @id @default(autoincrement())
+  lanchoneteId     Int        @map("lanchonete_id")
+  codigo           String
+  descontoPercent  Decimal?   @map("desconto_percent") // % ex: 20
+  descontoFixo     Decimal?   @map("desconto_fixo") // MZN ex: 100
+  activo           Boolean    @default(true)
+  validoAte        DateTime?  @map("valido_ate")
+  criadoEm         DateTime   @default(now()) @map("criado_em")
+
+  lanchonete       Lanchonete @relation(fields: [lanchoneteId], references: [id], onDelete: Cascade)
+  pedidos          Pedido[]
+
+  // Código único por lanchonete
+  @@unique([lanchoneteId, codigo])
+  @@map("cupons")
+}
+
+// 🤝 CLIENTES (Base)
+model Cliente {
+  id           Int        @id @default(autoincrement())
+  telefone     String     @unique
+  nome         String?
+  criadoEm     DateTime   @default(now()) @map("criado_em")
+
+  fidelidades  Fidelidade[]
+
+  @@map("clientes")
+}
+
+// ⭐ FIDELIDADE
+model Fidelidade {
+  id           Int        @id @default(autoincrement())
+  clienteId    Int        @map("cliente_id")
+  lanchoneteId Int        @map("lanchonete_id")
+  pontos       Int        @default(0)
+  criadoEm     DateTime   @default(now()) @map("criado_em")
+  atualizadoEm DateTime   @updatedAt @map("atualizado_em")
+
+  cliente      Cliente    @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  lanchonete   Lanchonete @relation(fields: [lanchoneteId], references: [id], onDelete: Cascade)
+
+  // Um registo de fidelidade por cliente por lanchonete
+  @@unique([clienteId, lanchoneteId])
+  @@map("fidelidades")
+}
+

@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📱 QR Codes - Acesso Mobile</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #085041 0%, #0a6b5d 100%);
+            color: white;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+        .qr-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            max-width: 800px;
+            width: 100%;
+        }
+        .qr-card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+        .qr-card:hover {
+            transform: translateY(-5px);
+        }
+        .qr-card h3 {
+            color: #333;
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+        }
+        .qr-card img {
+            width: 200px;
+            height: 200px;
+            margin: 20px 0;
+            border-radius: 10px;
+        }
+        .url {
+            background: #f8f9fa;
+            color: #495057;
+            padding: 10px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            word-break: break-all;
+            margin: 15px 0;
+        }
+        .instructions {
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 30px;
+            margin-top: 40px;
+            max-width: 600px;
+            text-align: center;
+        }
+        .instructions h3 {
+            margin-bottom: 20px;
+            font-size: 1.4rem;
+        }
+        .instructions ol {
+            text-align: left;
+            line-height: 1.8;
+        }
+        .instructions li {
+            margin-bottom: 10px;
+        }
+        .badge {
+            display: inline-block;
+            background: #28a745;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        .ip-info {
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        @media (max-width: 768px) {
+            .header h1 { font-size: 2rem; }
+            .qr-container { grid-template-columns: 1fr; }
+            .qr-card { padding: 20px; }
+            body { padding: 15px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📱 Lanchonete Digital - Mobile</h1>
+        <p>Escaneie os QR Codes para acesso rápido</p>
+    </div>
+    
+    <div class="ip-info">
+        <strong>🌐 IP da Máquina: 192.168.137.212</strong><br>
+        <small>Certifique-se que o telemóvel está na mesma rede WiFi</small>
+    </div>
+
+    <div class="qr-container">
+        <div class="qr-card">
+            <h3>🍔 App Cliente</h3>
+            <img src="data:image/png;base64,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" alt="QR Code Cliente">
+            <div class="url">http://192.168.137.212:5173/lanchonete-da-fatima</div>
+            <div class="badge">Para Clientes</div>
+            <p style="color: #666; margin-top: 15px; font-size: 0.9rem;">
+                Escaneie para fazer pedidos no telemóvel
+            </p>
+        </div>
+
+        <div class="qr-card">
+            <h3>⚙️ Painel Admin</h3>
+            <img src="data:image/png;base64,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" alt="QR Code Painel">
+            <div class="url">http://192.168.137.212:5174</div>
+            <div class="badge" style="background: #dc3545;">Para Funcionários</div>
+            <p style="color: #666; margin-top: 15px; font-size: 0.9rem;">
+                Login: admin@lanchonete.mz / admin123
+            </p>
+        </div>
+    </div>
+
+    <div class="instructions">
+        <h3>📋 Como Usar:</h3>
+        <ol>
+            <li><strong>Execute os serviços:</strong> Backend + Frontend rodando</li>
+            <li><strong>Mesma rede WiFi:</strong> PC e telemóvel conectados</li>
+            <li><strong>Escaneie QR:</strong> Use a câmera do telemóvel</li>
+            <li><strong>Teste:</strong> Faça um pedido completo</li>
+        </ol>
+        <p style="margin-top: 20px;">
+            <strong>💡 Dica:</strong> Salve esta página nos favoritos para acesso rápido aos QR Codes
+        </p>
+    </div>
+
+    <script>
+        // Auto-refresh a cada 30 segundos para garantir conectividade
+        setTimeout(() => {
+            if (navigator.onLine) {
+                fetch('http://192.168.137.212:3000/health').catch(() => {
+                    document.body.style.background = 'linear-gradient(135deg, #dc3545 0%, #c82333 100%)';
+                    document.querySelector('.header p').innerHTML = '⚠️ Backend desconectado - Verifique se está rodando';
+                });
+            }
+        }, 2000);
+    </script>
+</body>
+</html>

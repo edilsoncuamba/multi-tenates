@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../config/database');
 const { limiterPedidos } = require('../middleware/rateLimit');
+const { autenticar, requireTenant, verificarSubscricao } = require('../middleware/auth');
 const { criarPedido } = require('../services/pedido');
 const { notificarPedidoRecebido } = require('../services/sms');
 const { validarTelefoneMZ, normalizarTelefone, validarFormaPagamento } = require('../utils/helpers');
@@ -13,12 +14,24 @@ const { validarTelefoneMZ, normalizarTelefone, validarFormaPagamento } = require
  */
 router.post('/', limiterPedidos, async (req, res) => {
   try {
-    const { mesaId, itens, formaPagamento, smsOptIn, telefoneSms, observacoes } = req.body;
+    const { lanchoneteId, mesaNumero, itens, formaPagamento, smsOptIn, telefoneSms, observacoes, cupomCodigo, tipoPedido, enderecoEntrega, taxaEntrega } = req.body;
     
     // Validações
-    if (!mesaId || !itens || itens.length === 0) {
+    if (!lanchoneteId || !itens || itens.length === 0) {
       return res.status(400).json({ 
-        erro: 'Mesa e itens são obrigatórios' 
+        erro: 'Lanchonete e itens são obrigatórios' 
+      });
+    }
+
+    if ((!tipoPedido || tipoPedido === 'MESA') && !mesaNumero) {
+      return res.status(400).json({ 
+        erro: 'Número da mesa é obrigatório para pedidos no local' 
+      });
+    }
+
+    if (tipoPedido === 'DELIVERY' && !enderecoEntrega) {
+      return res.status(400).json({ 
+        erro: 'Endereço de entrega é obrigatório para pedidos delivery' 
       });
     }
     
@@ -46,23 +59,66 @@ router.post('/', limiterPedidos, async (req, res) => {
     // Normalizar telefone
     const telefoneNormalizado = smsOptIn ? normalizarTelefone(telefoneSms) : null;
     
+    // VERIFICAÇÃO DE PLANO E LIMITES
+    const lanchonete = await prisma.lanchonete.findUnique({
+      where: { id: parseInt(lanchoneteId) },
+      include: {
+        subscricoes: { orderBy: { dataInicio: 'desc' }, take: 1 }
+      }
+    });
+
+    if (!lanchonete || !lanchonete.activa) {
+      return res.status(403).json({ erro: 'Lanchonete indisponível.' });
+    }
+
+    const sub = lanchonete.subscricoes[0];
+    if (!sub || sub.status !== 'activa') {
+      return res.status(402).json({ erro: 'Acesso bloqueado. Lanchonete com subscrição inativa.' });
+    }
+
+    // Se o plano for básico, verificar limite (ex: 500 pedidos/mês)
+    if (sub.plano === 'basico') {
+      const dataInicioMes = new Date();
+      dataInicioMes.setDate(1);
+      dataInicioMes.setHours(0, 0, 0, 0);
+
+      const totalPedidosMes = await prisma.pedido.count({
+        where: {
+          lanchoneteId: parseInt(lanchoneteId),
+          criadoEm: { gte: dataInicioMes }
+        }
+      });
+
+      if (totalPedidosMes >= 500) {
+        return res.status(403).json({ 
+          erro: 'A lanchonete atingiu o limite mensal de pedidos do seu plano.' 
+        });
+      }
+    }
     // Criar pedido
     const pedido = await criarPedido({
-      mesaId: parseInt(mesaId),
+      lanchoneteId,
+      mesaNumero,
       itens,
       formaPagamento,
       smsOptIn: smsOptIn || false,
       telefoneSms: telefoneNormalizado,
-      observacoes
+      observacoes,
+      cupomCodigo,
+      tipoPedido,
+      enderecoEntrega,
+      taxaEntrega
     });
     
-    // Notificar painel em tempo real via Socket.io
+    // Notificar painel do tenant em tempo real via Socket.io
     const io = req.app.get('io');
-    io.to('painel').emit('novo-pedido', pedido);
+    io.to(`tenant_${lanchoneteId}`).emit('novo-pedido', pedido);
     
-    // Enviar SMS de confirmação (opcional)
+    // Enviar SMS de confirmação (opcional, em background)
     if (smsOptIn && telefoneNormalizado) {
-      await notificarPedidoRecebido(pedido);
+      notificarPedidoRecebido(pedido).catch(erro => {
+        console.error('Erro ao enviar SMS de confirmação em background:', erro);
+      });
     }
     
     res.status(201).json({
@@ -72,7 +128,8 @@ router.post('/', limiterPedidos, async (req, res) => {
         ticketNum: pedido.ticketNum,
         totalMt: pedido.totalMt,
         status: pedido.status,
-        mesaNumero: pedido.mesa.numero
+        mesaNumero: pedido.mesa ? pedido.mesa.numero : null,
+        tipoPedido: pedido.tipoPedido
       },
       mensagem: `Pedido ${pedido.ticketNum} criado com sucesso!`
     });
@@ -108,18 +165,35 @@ router.get('/:ticketNum', async (req, res) => {
       return res.status(404).json({ erro: 'Pedido não encontrado' });
     }
     
+    // Calcular posição na fila
+    let posicaoFila = 0;
+    if (pedido.status === 'aguardando' || pedido.status === 'em_preparo') {
+      posicaoFila = await prisma.pedido.count({
+        where: {
+          status: { in: ['aguardando', 'em_preparo'] },
+          criadoEm: { lt: pedido.criadoEm }
+        }
+      });
+    }
+
     // Não expor dados sensíveis
     const pedidoPublico = {
       ticketNum: pedido.ticketNum,
       status: pedido.status,
       totalMt: pedido.totalMt,
-      mesaNumero: pedido.mesa.numero,
+      mesaNumero: pedido.mesa ? pedido.mesa.numero : null,
+      tipoPedido: pedido.tipoPedido,
       criadoEm: pedido.criadoEm,
+      posicaoFila: pedido.status === 'pronto' || pedido.status === 'entregue' ? 0 : posicaoFila,
+      tempoEstimado: pedido.status === 'pronto' || pedido.status === 'entregue' ? 0 : (posicaoFila + 1) * 5,
       itens: pedido.itens.map(item => ({
         produto: item.produto.nome,
         quantidade: item.quantidade,
         subtotal: item.subtotal
-      }))
+      })),
+      enderecoEntrega: pedido.enderecoEntrega,
+      avaliacaoEstrelas: pedido.avaliacaoEstrelas,
+      avaliacaoComentario: pedido.avaliacaoComentario
     };
     
     res.json(pedidoPublico);
@@ -131,45 +205,50 @@ router.get('/:ticketNum', async (req, res) => {
 });
 
 /**
- * GET /api/mesa/:id/validar
- * Valida se a mesa existe e está activa
+ * POST /api/pedidos/:ticketNum/avaliar
+ * Adiciona uma avaliação a um pedido entregue
  */
-router.get('/mesa/:id/validar', async (req, res) => {
+router.post('/:ticketNum/avaliar', async (req, res) => {
   try {
-    const { token } = req.query;
+    const { estrelas, comentario } = req.body;
     
-    const mesa = await prisma.mesa.findFirst({
-      where: {
-        id: parseInt(req.params.id),
-        qrToken: token
+    if (!estrelas || estrelas < 1 || estrelas > 5) {
+      return res.status(400).json({ erro: 'As estrelas devem ser um valor entre 1 e 5.' });
+    }
+
+    const pedido = await prisma.pedido.findUnique({
+      where: { ticketNum: req.params.ticketNum }
+    });
+
+    if (!pedido) {
+      return res.status(404).json({ erro: 'Pedido não encontrado.' });
+    }
+
+    if (pedido.status !== 'entregue') {
+      return res.status(400).json({ erro: 'Apenas pedidos entregues podem ser avaliados.' });
+    }
+
+    if (pedido.avaliacaoEstrelas) {
+      return res.status(400).json({ erro: 'Este pedido já foi avaliado.' });
+    }
+
+    const pedidoAtualizado = await prisma.pedido.update({
+      where: { ticketNum: req.params.ticketNum },
+      data: {
+        avaliacaoEstrelas: estrelas,
+        avaliacaoComentario: comentario || null
       }
     });
-    
-    if (!mesa) {
-      return res.status(404).json({ 
-        valida: false, 
-        erro: 'Mesa não encontrada ou token inválido' 
-      });
-    }
-    
-    if (!mesa.activa) {
-      return res.status(403).json({ 
-        valida: false, 
-        erro: 'Mesa inactiva' 
-      });
-    }
-    
+
     res.json({
-      valida: true,
-      mesa: {
-        id: mesa.id,
-        numero: mesa.numero
-      }
+      sucesso: true,
+      mensagem: 'Avaliação submetida com sucesso!',
+      pedido: pedidoAtualizado
     });
     
   } catch (erro) {
-    console.error('Erro ao validar mesa:', erro);
-    res.status(500).json({ erro: 'Erro ao validar mesa' });
+    console.error('Erro ao avaliar pedido:', erro);
+    res.status(500).json({ erro: 'Erro ao avaliar pedido.' });
   }
 });
 

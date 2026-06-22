@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const prisma = require('../config/database');
 
 /**
  * Middleware de autenticação JWT
@@ -56,4 +57,79 @@ function verificarRole(...rolesPermitidas) {
   };
 }
 
-module.exports = { autenticar, verificarRole };
+/**
+ * Middleware para exigir nível Super Admin
+ */
+function requireSuperAdmin(req, res, next) {
+  if (!req.usuario) {
+    return res.status(401).json({ erro: 'Não autenticado' });
+  }
+  if (req.usuario.role !== 'SUPERADMIN') {
+    return res.status(403).json({ erro: 'Acesso restrito ao Super Administrador' });
+  }
+  next();
+}
+
+/**
+ * Middleware para exigir Tenant (Lanchonete)
+ */
+function requireTenant(req, res, next) {
+  if (!req.usuario) {
+    return res.status(401).json({ erro: 'Não autenticado' });
+  }
+  if (!req.usuario.lanchoneteId && req.usuario.role !== 'SUPERADMIN') {
+    return res.status(403).json({ erro: 'Acesso negado. Usuário não pertence a nenhuma Lanchonete.' });
+  }
+  
+  // Se for SuperAdmin e quiser atuar em nome de uma lanchonete, pode enviar o lanchoneteId no header ou body.
+  // Caso contrário, usamos o lanchoneteId do próprio utilizador (para Admins e Operadores normais).
+  if (req.usuario.lanchoneteId) {
+    req.tenantId = req.usuario.lanchoneteId;
+  } else if (req.headers['x-tenant-id']) {
+    req.tenantId = parseInt(req.headers['x-tenant-id'], 10);
+  }
+  
+  next();
+}
+
+/**
+ * Middleware para verificar status de Subscrição do Tenant
+ */
+async function verificarSubscricao(req, res, next) {
+  if (!req.tenantId) {
+    return res.status(400).json({ erro: 'Tenant ID não definido no request' });
+  }
+  
+  try {
+    const lanchonete = await prisma.lanchonete.findUnique({
+      where: { id: req.tenantId },
+      include: {
+        subscricoes: {
+          orderBy: { dataFim: 'desc' },
+          take: 1
+        }
+      }
+    });
+
+    if (!lanchonete || !lanchonete.activa) {
+      return res.status(403).json({ erro: 'Lanchonete inativa ou não encontrada' });
+    }
+
+    const sub = lanchonete.subscricoes[0];
+    if (!sub || sub.status !== 'activa') {
+      return res.status(402).json({ 
+        erro: 'Acesso bloqueado. A subscrição desta Lanchonete expirou ou está inativa.',
+        codigo: 'SUBSCRICAO_EXPIRADA'
+      });
+    }
+
+    // Passar a subscrição para o req caso alguma rota precise
+    req.subscricao = sub;
+    next();
+  } catch (error) {
+    console.error('Erro ao verificar subscrição:', error);
+    res.status(500).json({ erro: 'Erro interno ao validar subscrição' });
+  }
+}
+
+module.exports = { autenticar, verificarRole, requireSuperAdmin, requireTenant, verificarSubscricao };
